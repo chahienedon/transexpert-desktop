@@ -231,3 +231,24 @@ CREATE TABLE audit_log (
     note            TEXT,
     created_at      TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- منظور مسطّح للقراءة (راحة) | flat read-view: HS code + duty + VAT + regs + date.
+-- يعرض الحقول الستة المطلوبة دون خسارة النموذج الغني (الأوعية/التدرّج/الحالات الثلاث
+-- تبقى في duty_rate/preference_measure). للإصدار النشط فقط: ... WHERE active=1.
+CREATE VIEW IF NOT EXISTS v_tariff_flat AS
+SELECT
+    ti.version_id,
+    ti.code                                          AS hs_code,
+    ti.check_key                                     AS cle,
+    COALESCE(ti.description_ar, ti.description_fr)    AS product_desc,
+    (SELECT dr.rate_percent FROM duty_rate dr JOIN duty_type dt ON dt.id = dr.duty_type_id
+       WHERE dr.tariff_item_id = ti.id AND dt.code = 'DD'  LIMIT 1)  AS customs_duty,
+    (SELECT dr.rate_percent FROM duty_rate dr JOIN duty_type dt ON dt.id = dr.duty_type_id
+       WHERE dr.tariff_item_id = ti.id AND dt.code = 'TVA' LIMIT 1)  AS vat_rate,
+    (SELECT GROUP_CONCAT(r.description_ar, ' | ') FROM restriction r
+       WHERE r.tariff_item_id = ti.id)               AS regulations,
+    ti.source_page                                   AS source_page,
+    tv.effective_from                                AS last_updated,
+    (tv.status = 'active')                           AS is_active
+FROM tariff_item ti
+JOIN tariff_version tv ON tv.id = ti.version_id;

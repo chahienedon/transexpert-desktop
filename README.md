@@ -161,20 +161,33 @@ python -m app.ingestion.pdf_extractor book.pdf --version-id 2 --embed  # + تض�
 
 ---
 
-## 🌐 الواجهة (FastAPI)
+## 🌐 الواجهة (FastAPI) — نظام مستخدمين ولوحة إدارة
 
 ```bash
 pip install -r requirements.txt
-uvicorn app.main:app --reload      # ثم افتح http://127.0.0.1:8000/docs
+# 1) أنشئ أوّل مدير (يُخزَّن في قاعدة بيانات الوكالة، كلمة المرور مشفّرة):
+python -m app.auth admin@agence.dz "motDePasse8" --role admin
+# 2) شغّل الخادم ثمّ افتح http://127.0.0.1:8000 وسجّل الدخول:
+uvicorn app.main:app --reload
 ```
 
-| المسار | الوظيفة |
-|---|---|
-| `GET /search?q=زيت+زيتون` | بحث بالاسم/الكود |
-| `GET /items/{id}` | البطاقة الجمركية الكاملة |
-| `GET /ask?q=...` | سؤال RAG على النصّ القانوني (مع استشهاد) |
-| `GET /versions` · `POST /versions/{id}/activate` | إدارة الإصدارات |
-| `POST /upload` | رفع كتاب التعريفة |
+> 🔐 **الدخول مطلوب:** البحث والحاسبة وكل الوظائف تتطلّب تسجيل دخول. المدير (admin)
+> يرى لوحة ⚙️ (إعدادات + إدارة الحسابات + استيراد التعريفة + التحديثات)؛ الموظّف
+> (`viewer` بحث/حاسبة، أو `editor` + التصاريح) لا يصل إليها. **كلّ عملية حساب
+> تُسجَّل** بفاعلها في `audit_log`. للتثبيت كبرنامج ويندوز انظر [`docs/INSTALLER.md`](docs/INSTALLER.md).
+
+| المسار | الوظيفة | الصلاحية |
+|---|---|---|
+| `GET /search` · `/items/{id}` · `/calculate` · `/classify` · `/ask` | بحث/بطاقة/حاسبة/تصنيف/سؤال | viewer+ |
+| `GET /versions` · `GET /update/notice` | الإصدارات + تنبيه التحديث | viewer+ |
+| `POST /clients` · `/declarations` … | إدارة العملاء والتصاريح | editor+ |
+| `GET/POST/PATCH/DELETE /admin/users` | إدارة الحسابات | admin |
+| `POST /admin/tariff/import` | استيراد تعريفة Excel/CSV بضغطة زر | admin |
+| `GET/POST /admin/settings` · `GET /admin/update/status` | الإعدادات + فحص التحديث | admin |
+
+> 📊 **منظور مسطّح للقراءة:** الجدول `v_tariff_flat` يعرض الحقول الستة المختصرة
+> (`hs_code, product_desc, customs_duty, vat_rate, regulations, last_updated`)
+> فوق النموذج الغني — للراحة دون خسارة الأوعية/التدرّج/الحالات الثلاث.
 
 ---
 
