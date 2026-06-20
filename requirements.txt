@@ -14,6 +14,7 @@ pdfplumber>=0.11           # استيراد التعريفة من PDF | PDF tari
 openpyxl>=3.1              # استيراد Excel/CSV | Excel/CSV import
 rapidfuzz>=3.6             # بحث ضبابي أسرع وأدقّ (وإلا يسقط تلقائيًا على difflib)
 httpx>=0.27                # عميل HTTP + اختبارات TestClient
+cryptography>=42           # توقيع Ed25519 لحزم التحديث والتراخيص (سلسلة التحديث)
 
 # --- اختياري | optional — ثبّتها عند الحاجة فقط ---
 # PostgreSQL للإنتاج | production database:

@@ -18,7 +18,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from . import auth, classify as classify_mod, declarations, rag
+from . import auth, classify as classify_mod, declarations, licensing, rag, update as update_mod
 from .calculator import compute_landed_cost
 from .config import settings
 from .ingestion.excel_loader import activate_version
@@ -27,7 +27,7 @@ from .search import ItemIntelligence, TariffSearchEngine
 app = FastAPI(
     title="Transit Cadet — التعريفة الجمركية الذكية",
     description="بحث جمركي بالاسم/الكود + ذكاء جمركي مدعوم بالمصدر",
-    version="0.1.0",
+    version=settings.APP_VERSION,
 )
 
 UPLOADS = Path(settings.DEMO_DB_PATH).parent / "uploads"
@@ -100,7 +100,11 @@ def root():
 
 @app.get("/api/info")
 def info() -> dict:
-    return {"app": "Transit Cadet", "db": str(DB_PATH), "docs": "/docs",
+    st = update_mod.local_status(DB_PATH)
+    active = st.get("active") or {}
+    return {"app": "Transit Cadet", "app_version": settings.APP_VERSION,
+            "active_edition": active.get("code"), "edition_year": active.get("edition_year"),
+            "db": str(DB_PATH), "docs": "/docs",
             "endpoints": ["/search", "/items/{id}", "/ask", "/versions"]}
 
 
@@ -200,6 +204,29 @@ def login(body: Login) -> dict:
 @app.get("/auth/me")
 def me(user=Depends(current_user)) -> dict:
     return {"user": user} if user else {"user": None}
+
+
+# --- سلسلة التحديث | update supply-chain (admin) ------------------------------
+
+@app.get("/admin/update/status")
+def update_status(user=Depends(require("admin"))) -> dict:
+    """حالة الإصدارات محليًّا + فحص القناة إن كانت مُعدّة (يتطلّب admin)."""
+    out: dict[str, Any] = {"local": update_mod.local_status(DB_PATH)}
+    if settings.UPDATE_CHANNEL:
+        try:
+            out["channel"] = update_mod.check_channel(settings.UPDATE_CHANNEL, DB_PATH)
+        except Exception as e:  # noqa: BLE001 - فشل القناة لا يكسر الحالة المحليّة
+            out["channel_error"] = str(e)
+    return out
+
+
+@app.get("/admin/license")
+def license_info(user=Depends(require("admin"))) -> dict:
+    """ملخّص الترخيص الحالي وحالة الاشتراك (يتطلّب admin)."""
+    pub = settings.VENDOR_PUBLIC_KEY.read_bytes() if settings.VENDOR_PUBLIC_KEY.exists() else None
+    lic, problems = licensing.load_license(settings.LICENSE_FILE, pub)
+    return {"license": licensing.describe(lic) if lic else None,
+            "machine_id": licensing.machine_id(), "problems": problems}
 
 
 @app.post("/versions/{version_id}/activate")

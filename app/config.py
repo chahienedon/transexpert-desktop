@@ -53,6 +53,15 @@ class Settings:
 
     DEFAULT_TARIFF_VERSION: str = os.getenv("DEFAULT_TARIFF_VERSION", "")
 
+    # نسخة التطبيق وسلسلة التحديث | app version & update supply-chain
+    APP_VERSION: str = "0.1.0"
+    # المفتاح العامّ لناشر التحديثات (يُشحن مع التطبيق؛ الخاصّ يبقى سرًّا لدى الناشر)
+    VENDOR_PUBLIC_KEY: Path = ROOT / "app" / "keys" / "vendor_public.pem"
+    # ملفّ ترخيص الزبون (موقّع) — يُقرأ من LICENSE_FILE أو من جذر التطبيق
+    LICENSE_FILE: Path = Path(os.getenv("LICENSE_FILE", str(ROOT / "license.tcl")))
+    # قناة التحديث: رابط أو مسار latest.json (اختياري) | update channel manifest
+    UPDATE_CHANNEL: str = os.getenv("UPDATE_CHANNEL", "")
+
     @property
     def is_sqlite(self) -> bool:
         return self.DATABASE_URL.startswith("sqlite")

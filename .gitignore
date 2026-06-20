@@ -12,6 +12,18 @@ venv/
 *.sqlite3
 *.db
 
+# مفاتيح ناشر التحديثات الخاصّة | vendor update-signing PRIVATE keys (NEVER commit)
+/keys/
+# المفتاح العامّ يُشحن مع التطبيق ويُلتزَم | the public key IS committed:
+!app/keys/vendor_public.pem
+
+# حزم التحديث المبنيّة وقنواتها | built update packages & channel output
+/dist/
+*.tcu
+
+# ملفّات التراخيص | license files (موقّعة لكلّ زبون)
+*.tcl
+
 # بيانات خام مرفوعة | raw uploaded tariff data
 data/raw/
 uploads/
