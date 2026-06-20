@@ -156,6 +156,28 @@
   </div>
 </div>
 
+<!-- لوحة الإدارة (admin): إعدادات + تحديثات -->
+<div class="overlay" id="adminOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="adminTitle" style="width:min(540px,94vw)">
+    <h2 id="adminTitle">⚙️ الإدارة</h2>
+
+    <h3 style="margin-top:8px">الإعدادات</h3>
+    <div class="kk">المزوّد الحالي: <b id="setProvider">—</b></div>
+    <label for="setGemini">مفتاح Google Gemini</label>
+    <input type="password" id="setGemini" autocomplete="off">
+    <label for="setChannel">رابط قناة التحديث (latest.json)</label>
+    <input type="text" id="setChannel" placeholder="https://updates.example.dz/latest.json">
+    <div class="loginerr" id="setMsg" style="color:var(--green)"></div>
+    <div style="margin-top:8px"><button id="saveSettings">حفظ الإعدادات</button></div>
+
+    <h3 style="margin-top:20px">التحديثات</h3>
+    <button class="iconbtn" id="checkUpd">🔄 تحقّق من التحديثات</button>
+    <div id="updOut" class="kk" style="margin-top:10px"></div>
+
+    <div class="row" style="margin-top:20px"><button class="cancel" id="adminClose">إغلاق</button></div>
+  </div>
+</div>
+
 <script>
 const $ = s => document.querySelector(s);
 const TOKEN_KEY = 'tc_token', THEME_KEY = 'tc_theme';
@@ -198,9 +220,12 @@ async function refreshAccount(){
     $('#loginBtn').onclick = openLogin; return; }
   try{
     const me = await jget('/auth/me');
-    if(me.user){ box.innerHTML = `<span><b>${me.user.email}</b> <span class="role">${me.user.role}</span></span>
-      <button class="iconbtn" id="logoutBtn">خروج</button>`;
+    if(me.user){
+      const gear = me.user.role === 'admin' ? '<button class="iconbtn" id="adminBtn">⚙️ الإدارة</button>' : '';
+      box.innerHTML = `<span><b>${me.user.email}</b> <span class="role">${me.user.role}</span></span>
+      ${gear}<button class="iconbtn" id="logoutBtn">خروج</button>`;
       $('#logoutBtn').onclick = () => { localStorage.removeItem(TOKEN_KEY); refreshAccount(); };
+      if(me.user.role === 'admin') $('#adminBtn').onclick = openAdmin;
     } else { localStorage.removeItem(TOKEN_KEY); box.innerHTML = '<button class="iconbtn" id="loginBtn">🔑 دخول</button>';
       $('#loginBtn').onclick = openLogin; }
   }catch(_){ localStorage.removeItem(TOKEN_KEY); box.innerHTML = '<button class="iconbtn" id="loginBtn">🔑 دخول</button>';
@@ -222,6 +247,50 @@ $('#loginSubmit').onclick = async () => {
   }catch(_){ $('#loginErr').textContent = 'تعذّر الاتصال بالخادم'; }
 };
 $('#password').addEventListener('keydown', e => { if(e.key==='Enter') $('#loginSubmit').click(); });
+
+/* --- لوحة الإدارة | admin panel (settings + updates) --- */
+async function openAdmin(){
+  $('#setMsg').textContent = ''; $('#updOut').innerHTML = '';
+  $('#adminOverlay').classList.add('show');
+  try{
+    const s = await jget('/admin/settings');
+    $('#setProvider').textContent = s.provider || '—';
+    $('#setChannel').value = s.update_channel || '';
+    $('#setGemini').value = '';
+    $('#setGemini').placeholder = s.gemini_key_set ? 'مضبوط ✓ (اتركه فارغًا للإبقاء)' : 'أدخل مفتاح Gemini';
+  }catch(e){ $('#setMsg').style.color = 'var(--red)'; $('#setMsg').textContent = errMsg(e); }
+}
+function closeAdmin(){ $('#adminOverlay').classList.remove('show'); }
+$('#adminClose').onclick = closeAdmin;
+$('#adminOverlay').addEventListener('click', e => { if(e.target === $('#adminOverlay')) closeAdmin(); });
+$('#saveSettings').onclick = async () => {
+  const body = { update_channel: $('#setChannel').value.trim() };
+  const g = $('#setGemini').value.trim(); if(g) body.gemini_api_key = g;
+  $('#setMsg').style.color = 'var(--dim)'; $('#setMsg').textContent = '…';
+  try{
+    const r = await api('/admin/settings', {method:'POST', body: JSON.stringify(body)});
+    $('#setMsg').style.color = 'var(--green)';
+    $('#setMsg').textContent = '✅ حُفظ — المزوّد: ' + (r.provider || '');
+    $('#setProvider').textContent = r.provider || '—';
+    $('#setGemini').value = '';
+    $('#setGemini').placeholder = r.gemini_key_set ? 'مضبوط ✓ (اتركه فارغًا للإبقاء)' : 'أدخل مفتاح Gemini';
+  }catch(e){ $('#setMsg').style.color = 'var(--red)'; $('#setMsg').textContent = errMsg(e); }
+};
+$('#checkUpd').onclick = async () => {
+  $('#updOut').innerHTML = '…جارٍ الفحص';
+  try{
+    const st = await jget('/admin/update/status');
+    const act = (st.local && st.local.active && st.local.active.code) || '—';
+    let h = `النسخة: <b>${(st.local && st.local.app_version) || ''}</b> · الإصدار النشط: <b>${act}</b>`;
+    const ch = st.channel;
+    if(st.channel_error) h += `<div class="warn" style="margin-top:8px">تعذّر فحص القناة: ${st.channel_error}</div>`;
+    else if(!ch) h += `<div class="kk" style="margin-top:8px">لم تُضبَط قناة تحديث (أدخل رابط latest.json أعلاه).</div>`;
+    else if(ch.update_available) h += `<div class="warn" style="margin-top:8px">🔔 تحديث متاح: <b>${ch.latest}</b>${ch.download_url ? ' · ' + ch.download_url : ''}<br><span class="kk">طبّقه في نافذة صيانة عبر: python -m app.update apply &lt;pkg.tcu&gt;</span></div>`;
+    else h += `<div class="kk" style="margin-top:8px;color:var(--green)">✅ محدّث (${ch.latest})</div>`;
+    $('#updOut').innerHTML = h;
+  }catch(e){ $('#updOut').textContent = errMsg(e); }
+};
+
 refreshAccount();
 
 /* --- نتيجة قابلة للوحة المفاتيح | accessible result row --- */

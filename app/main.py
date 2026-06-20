@@ -19,7 +19,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, classify as classify_mod, declarations, licensing, rag, security, update as update_mod
+from . import (auth, classify as classify_mod, declarations, licensing, rag, security,
+               settings_store, update as update_mod)
 from .audit import audit
 from .calculator import compute_landed_cost
 from .config import settings
@@ -261,6 +262,38 @@ def license_info(user=Depends(require("admin"))) -> dict:
     lic, problems = licensing.load_license(settings.LICENSE_FILE, pub)
     return {"license": licensing.describe(lic) if lic else None,
             "machine_id": licensing.machine_id(), "problems": problems}
+
+
+class SettingsIn(BaseModel):
+    gemini_api_key: str | None = None
+    update_channel: str | None = None
+    gemini_model: str | None = None
+
+
+@app.get("/admin/settings")
+def get_settings(user=Depends(require("admin"))) -> dict:
+    """حالة الإعدادات (بلا أسرار) | settings state, secret-free (admin)."""
+    return settings_store.public_view()
+
+
+@app.post("/admin/settings")
+def update_settings(body: SettingsIn, user=Depends(require("admin"))) -> dict:
+    """ضبط مفتاح Gemini ورابط قناة التحديث وكتابتها إلى .env (admin)."""
+    updates: dict[str, str] = {}
+    if body.gemini_api_key:                       # فارغ = لا تغيّر المفتاح
+        updates["GEMINI_API_KEY"] = body.gemini_api_key.strip()
+    if body.update_channel is not None:           # "" = مسح القناة
+        updates["UPDATE_CHANNEL"] = body.update_channel.strip()
+    if body.gemini_model:
+        updates["GEMINI_MODEL"] = body.gemini_model.strip()
+    result = settings_store.set_values(updates)
+    conn = get_conn()
+    try:
+        audit(conn, "update_settings", actor_id=user.get("id"),
+              note=",".join(sorted(updates.keys())) or "none")
+    finally:
+        conn.close()
+    return result
 
 
 @app.post("/versions/{version_id}/activate")

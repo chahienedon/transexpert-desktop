@@ -100,6 +100,11 @@ def _vtuple(v: str) -> tuple[int, ...]:
 
 
 def _schema_sql() -> str:
+    from . import paths
+    for base in (paths.resource_dir(), ROOT):   # المُجمَّد أولًا ثمّ التطوير
+        p = base / "db" / "schema_sqlite.sql"
+        if p.exists():
+            return p.read_text(encoding="utf-8")
     return (ROOT / "db" / "schema_sqlite.sql").read_text(encoding="utf-8")
 
 

@@ -100,9 +100,15 @@ def seed_tariff_if_missing() -> None:
     from app import update as updater
     try:
         tariff.parent.mkdir(parents=True, exist_ok=True)
+        # هيّئ مخطّطًا فارغًا قبل دمج البذرة (apply_package يتوقّع وجود الجداول)
+        con = sqlite3.connect(tariff)
+        con.executescript(updater._schema_sql())
+        con.commit()
+        con.close()
         updater.apply_package(seeds[0], tariff, backup=False)
     except Exception as e:  # noqa: BLE001 - البذرة اختياريّة
         print(f"[desktop] تعذّر تطبيق بذرة التعريفة | seed apply failed: {e}")
+        tariff.unlink(missing_ok=True)   # امسح الملفّ الناقص ليُعاد البذر لاحقًا
 
 
 def create_first_admin(email: str, password: str) -> None:

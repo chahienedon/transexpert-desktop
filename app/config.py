@@ -26,6 +26,14 @@ def _load_dotenv(path: Path) -> None:
 
 
 _load_dotenv(ROOT / ".env")
+# في النسخة المُجمَّعة، حمّل .env القابل للكتابة من بيانات المستخدم | writable .env when frozen
+try:
+    import sys as _sys
+    if getattr(_sys, "frozen", False):
+        _base = os.getenv("LOCALAPPDATA") or os.path.expanduser("~/.local/share")
+        _load_dotenv(Path(_base) / "TransitCadet" / ".env")
+except Exception:
+    pass
 
 
 class Settings:
