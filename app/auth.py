@@ -119,50 +119,73 @@ def has_role(user: dict[str, Any] | None, minimum: str) -> bool:
 _USER_COLS = "id,email,display_name,role,agency_id,is_active,created_at"
 
 
-def list_users(conn) -> list[dict[str, Any]]:
+def _scope(agency_id: int | None) -> tuple[str, tuple]:
+    """شرط تقييد الوكالة (عزل المستأجرين) | tenant-isolation WHERE fragment."""
+    return ("", ()) if agency_id is None else (" AND agency_id=?", (agency_id,))
+
+
+def list_users(conn, agency_id: int | None = None) -> list[dict[str, Any]]:
     ensure_users_table(conn)
     conn.row_factory = sqlite3.Row
+    sc, p = _scope(agency_id)
     return [dict(r) for r in conn.execute(
-        f"SELECT {_USER_COLS} FROM app_user ORDER BY id").fetchall()]
+        f"SELECT {_USER_COLS} FROM app_user WHERE 1=1{sc} ORDER BY id", p).fetchall()]
 
 
-def get_user(conn, user_id: int) -> dict[str, Any] | None:
+def get_user(conn, user_id: int, agency_id: int | None = None) -> dict[str, Any] | None:
     conn.row_factory = sqlite3.Row
-    r = conn.execute(f"SELECT {_USER_COLS} FROM app_user WHERE id=?", (user_id,)).fetchone()
+    sc, p = _scope(agency_id)
+    r = conn.execute(f"SELECT {_USER_COLS} FROM app_user WHERE id=?{sc}", (user_id, *p)).fetchone()
     return dict(r) if r else None
 
 
-def count_active_admins(conn) -> int:
+def count_active_admins(conn, agency_id: int | None = None) -> int:
+    sc, p = _scope(agency_id)
     return conn.execute(
-        "SELECT COUNT(*) FROM app_user WHERE role='admin' AND is_active=1").fetchone()[0]
+        f"SELECT COUNT(*) FROM app_user WHERE role='admin' AND is_active=1{sc}", p).fetchone()[0]
 
 
-def update_user(conn, user_id: int, *, role: str | None = None,
+def update_user(conn, user_id: int, *, agency_id: int | None = None, role: str | None = None,
                 is_active: bool | None = None, display_name: str | None = None) -> dict[str, Any] | None:
     ensure_users_table(conn)
-    if not get_user(conn, user_id):
+    if not get_user(conn, user_id, agency_id):
         return None
+    sc, p = _scope(agency_id)
     if role is not None:
         if role not in ROLES:
             raise ValueError(f"دور غير صالح | invalid role: {role}")
-        conn.execute("UPDATE app_user SET role=? WHERE id=?", (role, user_id))
+        conn.execute(f"UPDATE app_user SET role=? WHERE id=?{sc}", (role, user_id, *p))
     if is_active is not None:
-        conn.execute("UPDATE app_user SET is_active=? WHERE id=?", (1 if is_active else 0, user_id))
+        conn.execute(f"UPDATE app_user SET is_active=? WHERE id=?{sc}", (1 if is_active else 0, user_id, *p))
     if display_name is not None:
-        conn.execute("UPDATE app_user SET display_name=? WHERE id=?", (display_name, user_id))
+        conn.execute(f"UPDATE app_user SET display_name=? WHERE id=?{sc}", (display_name, user_id, *p))
     conn.commit()
-    return get_user(conn, user_id)
+    return get_user(conn, user_id, agency_id)
 
 
-def set_password(conn, user_id: int, password: str) -> bool:
-    cur = conn.execute("UPDATE app_user SET password_hash=? WHERE id=?",
-                       (hash_password(password), user_id))
+def set_password(conn, user_id: int, password: str, agency_id: int | None = None) -> bool:
+    sc, p = _scope(agency_id)
+    cur = conn.execute(f"UPDATE app_user SET password_hash=? WHERE id=?{sc}",
+                       (hash_password(password), user_id, *p))
     conn.commit()
     return cur.rowcount > 0
 
 
-def delete_user(conn, user_id: int) -> bool:
-    cur = conn.execute("DELETE FROM app_user WHERE id=?", (user_id,))
+def delete_user(conn, user_id: int, agency_id: int | None = None,
+                protect_last_admin: bool = False) -> bool:
+    """يحذف مستخدمًا (مقيَّدًا بالوكالة). مع protect_last_admin يرفض حذف آخر مدير
+    نشط **ذرّيًّا** (شرط داخل جملة DELETE واحدة لتفادي سباق TOCTOU)."""
+    sc, p = _scope(agency_id)
+    if protect_last_admin:
+        cur = conn.execute(
+            f"""DELETE FROM app_user WHERE id=?{sc}
+                AND (role!='admin' OR is_active=0
+                     OR (SELECT COUNT(*) FROM app_user
+                         WHERE role='admin' AND is_active=1{sc}) > 1)""",
+            (user_id, *p, *p),
+        )
+    else:
+        cur = conn.execute(f"DELETE FROM app_user WHERE id=?{sc}", (user_id, *p))
     conn.commit()
     return cur.rowcount > 0
 

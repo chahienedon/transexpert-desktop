@@ -246,7 +246,7 @@ source_page, note}` — مع **رقم الصفحة** للتتبّع.
 | `hs_code` | `tariff_item.code` |
 | `cle` | `tariff_item.check_key` |
 | `product_desc` | `COALESCE(description_ar, description_fr)` |
-| `customs_duty` | `duty_rate.rate_percent` حيث `duty_type.code='DD'` |
+| `customs_duty` | `duty_rate.rate_percent` حيث `duty_type.code IN ('DD','DI')` (DD لمحمّل PDF، DI لمحمّل Excel/البذرة) |
 | `vat_rate` | `duty_rate.rate_percent` حيث `duty_type.code='TVA'` |
 | `regulations` | `GROUP_CONCAT(restriction.description_ar)` |
 | (+ `source_page`, `last_updated`=`tariff_version.effective_from`, `is_active`) | |

@@ -55,6 +55,43 @@ if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
+# المنظور المسطّح للقراءة — المصدر القانوني للتعريف في db/schema_sqlite.sql.
+# نضمنه على قاعدة التعريفة النشطة (التي قد تكون بُنيت بمحمّل PDF بلا هذا المنظور).
+_V_TARIFF_FLAT_DDL = """
+DROP VIEW IF EXISTS v_tariff_flat;
+CREATE VIEW v_tariff_flat AS
+SELECT ti.version_id, ti.code AS hs_code, ti.check_key AS cle,
+       COALESCE(ti.description_ar, ti.description_fr) AS product_desc,
+       (SELECT dr.rate_percent FROM duty_rate dr JOIN duty_type dt ON dt.id = dr.duty_type_id
+          WHERE dr.tariff_item_id = ti.id AND dt.code IN ('DD','DI') LIMIT 1) AS customs_duty,
+       (SELECT dr.rate_percent FROM duty_rate dr JOIN duty_type dt ON dt.id = dr.duty_type_id
+          WHERE dr.tariff_item_id = ti.id AND dt.code = 'TVA' LIMIT 1) AS vat_rate,
+       (SELECT GROUP_CONCAT(r.description_ar, ' | ') FROM restriction r
+          WHERE r.tariff_item_id = ti.id) AS regulations,
+       ti.source_page AS source_page, tv.effective_from AS last_updated,
+       (tv.status = 'active') AS is_active
+FROM tariff_item ti JOIN tariff_version tv ON tv.id = ti.version_id;
+"""
+
+
+def _ensure_tariff_views() -> None:
+    """يُنشئ/يحدّث المنظور المسطّح على قاعدة التعريفة النشطة (idempotent، best-effort)."""
+    try:
+        if not Path(DB_PATH).exists():
+            return
+        c = sqlite3.connect(DB_PATH)
+        try:
+            c.executescript(_V_TARIFF_FLAT_DDL)
+            c.commit()
+        finally:
+            c.close()
+    except Exception:  # noqa: BLE001 - لا يجب أن يمنع الإقلاع
+        pass
+
+
+_ensure_tariff_views()
+
+
 def get_conn() -> sqlite3.Connection:
     """اتصال على قاعدة الوكالة (main) مع وصل قاعدة التعريفة للقراءة (tariff).
 
@@ -64,6 +101,7 @@ def get_conn() -> sqlite3.Connection:
     """
     conn = sqlite3.connect(AGENCY_DB)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=5000")  # انتظر القفل بدل الفشل الفوري | avoid spurious SQLITE_BUSY
     conn.execute("PRAGMA journal_mode=WAL")   # متانة ضد الإفساد/الفقدان | durability
     conn.execute("ATTACH DATABASE ? AS tariff", (str(DB_PATH),))
     conn.execute("PRAGMA foreign_keys=ON")
@@ -337,10 +375,10 @@ class UserUpdate(BaseModel):
 
 @app.get("/admin/users")
 def list_users_ep(user=Depends(require("admin"))) -> dict:
-    """قائمة المستخدمين (بلا أسرار) | list users, secret-free (admin)."""
+    """قائمة مستخدمي وكالة المدير (بلا أسرار) | tenant-scoped, secret-free (admin)."""
     conn = get_conn()
     try:
-        return {"users": auth.list_users(conn)}
+        return {"users": auth.list_users(conn, _agency(user))}
     finally:
         conn.close()
 
@@ -368,24 +406,25 @@ def create_user_ep(body: UserCreate, user=Depends(require("admin"))) -> dict:
 
 @app.patch("/admin/users/{uid}")
 def update_user_ep(uid: int, body: UserUpdate, user=Depends(require("admin"))) -> dict:
-    """تعديل دور/تفعيل/اسم/كلمة مرور مستخدم | update a user (admin)."""
+    """تعديل دور/تفعيل/اسم/كلمة مرور مستخدم في وكالة المدير | tenant-scoped update (admin)."""
+    ag = _agency(user)
     conn = get_conn()
     try:
-        target = auth.get_user(conn, uid)
+        target = auth.get_user(conn, uid, agency_id=ag)   # مقيَّد بالوكالة | tenant-scoped
         if not target:
             raise HTTPException(404, "المستخدم غير موجود")
-        # حماية آخر مدير نشط من التعطيل/التخفيض | protect the last active admin
+        # حماية آخر مدير نشط في الوكالة من التعطيل/التخفيض | protect the last active admin
         demoting = (body.role is not None and body.role != "admin") or (body.is_active is False)
-        if target["role"] == "admin" and target["is_active"] and demoting and auth.count_active_admins(conn) <= 1:
+        if target["role"] == "admin" and target["is_active"] and demoting and auth.count_active_admins(conn, ag) <= 1:
             raise HTTPException(400, "لا يمكن تعطيل/تخفيض آخر مدير نشط")
         if body.role is not None and body.role not in auth.ROLES:
             raise HTTPException(400, "دور غير صالح")
-        u = auth.update_user(conn, uid, role=body.role, is_active=body.is_active,
+        u = auth.update_user(conn, uid, agency_id=ag, role=body.role, is_active=body.is_active,
                              display_name=body.display_name)
         if body.password:
             if len(body.password) < 8:
                 raise HTTPException(400, "كلمة المرور يجب ألّا تقلّ عن 8 محارف")
-            auth.set_password(conn, uid, body.password)
+            auth.set_password(conn, uid, body.password, agency_id=ag)
         audit(conn, "update_account", actor_id=user.get("id"), entity_table="app_user", entity_id=uid)
         return u
     finally:
@@ -394,17 +433,18 @@ def update_user_ep(uid: int, body: UserUpdate, user=Depends(require("admin"))) -
 
 @app.delete("/admin/users/{uid}")
 def delete_user_ep(uid: int, user=Depends(require("admin"))) -> dict:
-    """حذف حساب | delete an account (admin)."""
+    """حذف حساب من وكالة المدير | tenant-scoped delete (admin)."""
     if uid == user.get("id"):
         raise HTTPException(400, "لا يمكنك حذف حسابك الخاص")
+    ag = _agency(user)
     conn = get_conn()
     try:
-        target = auth.get_user(conn, uid)
+        target = auth.get_user(conn, uid, agency_id=ag)
         if not target:
             raise HTTPException(404, "المستخدم غير موجود")
-        if target["role"] == "admin" and target["is_active"] and auth.count_active_admins(conn) <= 1:
+        # حذف محميّ ذرّيًّا: يرفض حذف آخر مدير نشط (شرط داخل DELETE واحدة) | atomic guard
+        if not auth.delete_user(conn, uid, agency_id=ag, protect_last_admin=True):
             raise HTTPException(400, "لا يمكن حذف آخر مدير نشط")
-        auth.delete_user(conn, uid)
         audit(conn, "delete_account", actor_id=user.get("id"), entity_table="app_user",
               entity_id=uid, note=target["email"])
         return {"deleted": uid}
@@ -450,7 +490,7 @@ async def import_tariff(file: UploadFile, code: str = Form(...), country: str = 
         vid = excel_loader.create_draft_version(tconn, code, country, source_note=f"import {original}")
         tconn.execute("INSERT INTO source_document (version_id, filename, file_type) VALUES (?,?,?)",
                       (vid, original, ext.lstrip(".")))
-        tconn.commit()
+        # لا commit هنا: نؤجّله حتى ينجح load_rows كي يتراجع المسوّدة عند الفشل | defer commit
         stats = excel_loader.load_rows(tconn, vid, excel_loader.read_rows(dest))
         if activate:
             excel_loader.activate_version(tconn, vid)
@@ -477,8 +517,8 @@ async def import_tariff(file: UploadFile, code: str = Form(...), country: str = 
 
 
 @app.post("/versions/{version_id}/activate")
-def activate(version_id: int, user=Depends(require("editor"))) -> dict:
-    """تفعيل إصدار (يتطلّب دور editor فأعلى) | activate an edition (editor+)."""
+def activate(version_id: int, user=Depends(require("admin"))) -> dict:
+    """تفعيل إصدار يبدّل التعريفة الحيّة (يتطلّب admin) | activate an edition (admin)."""
     conn = get_conn()
     try:
         exists = conn.execute("SELECT 1 FROM tariff_version WHERE id=?", (version_id,)).fetchone()
