@@ -9,11 +9,24 @@ from __future__ import annotations
 import sys
 
 
+_DDL = """CREATE TABLE IF NOT EXISTS audit_log (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_id     INTEGER,
+    action       TEXT NOT NULL,
+    entity_table TEXT,
+    entity_id    INTEGER,
+    version_id   INTEGER,
+    note         TEXT,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+)"""
+
+
 def audit(conn, action: str, *, actor_id: int | None = None,
           entity_table: str | None = None, entity_id: int | None = None,
           version_id: int | None = None, note: str | None = None) -> None:
-    """يُسجّل حدثًا في audit_log (best-effort)."""
+    """يُسجّل حدثًا في audit_log (best-effort؛ يُنشئ الجدول إن غاب)."""
     try:
+        conn.execute(_DDL)   # يضمن وجود الجدول مهما كان ترتيب التهيئة
         conn.execute(
             "INSERT INTO audit_log (actor_id, action, entity_table, entity_id, version_id, note) "
             "VALUES (?,?,?,?,?,?)",

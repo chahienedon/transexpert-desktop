@@ -14,7 +14,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -24,7 +24,7 @@ from . import (auth, classify as classify_mod, declarations, licensing, rag, sec
 from .audit import audit
 from .calculator import compute_landed_cost
 from .config import settings
-from .ingestion.excel_loader import activate_version
+from .ingestion import excel_loader
 from .search import ItemIntelligence, TariffSearchEngine
 
 _docs = settings.docs_enabled()
@@ -138,8 +138,8 @@ def info() -> dict:
 
 @app.get("/search")
 def search(q: str = Query(..., description="اسم المنتج أو الكود"),
-           limit: int = 10) -> dict:
-    """بحث بالاسم (عربي/فرنسي) أو بالكود | search by product name or HS code."""
+           limit: int = Query(10, le=100), user=Depends(require("viewer"))) -> dict:
+    """بحث بالاسم (عربي/فرنسي) أو بالكود | search by product name or HS code (login required)."""
     conn = get_conn()
     try:
         engine = TariffSearchEngine(conn, active_version_id(conn))
@@ -150,8 +150,8 @@ def search(q: str = Query(..., description="اسم المنتج أو الكود"
 
 
 @app.get("/items/{item_id}")
-def item(item_id: int) -> dict:
-    """البطاقة الجمركية الكاملة لسطر تعريفة | full customs dossier for one line."""
+def item(item_id: int, user=Depends(require("viewer"))) -> dict:
+    """البطاقة الجمركية الكاملة لسطر تعريفة | full customs dossier for one line (login required)."""
     conn = get_conn()
     try:
         engine = TariffSearchEngine(conn, active_version_id(conn))
@@ -165,8 +165,8 @@ def item(item_id: int) -> dict:
 
 @app.get("/calculate")
 def calculate(item_id: int, cif: float = Query(..., gt=0),
-              quantity: float | None = None) -> dict:
-    """حاسبة التكلفة الجمركية | landed-cost: DD→DAPS/TIC→TVA cascade for a tariff line."""
+              quantity: float | None = None, user=Depends(require("viewer"))) -> dict:
+    """حاسبة التكلفة الجمركية | landed-cost cascade (login required, every calc is logged)."""
     conn = get_conn()
     try:
         engine = TariffSearchEngine(conn, active_version_id(conn))
@@ -174,7 +174,11 @@ def calculate(item_id: int, cif: float = Query(..., gt=0),
         if not intel:
             raise HTTPException(404, "السطر غير موجود")
         bd = compute_landed_cost(intel.duties, cif, quantity)
-        return {"item": {"code": intel.item.get("code"),
+        code = intel.item.get("code")
+        # تسجيل كل عملية حساب: مَن حسب أي كود وبأي قيمة | log who computed what
+        audit(conn, "calculate", actor_id=user.get("id"), entity_table="tariff_item",
+              entity_id=item_id, note=f"code={code} cif={cif} landed={bd.landed_cost}")
+        return {"item": {"code": code,
                          "description": intel.item.get("description_ar") or intel.item.get("description_fr")},
                 **bd.as_dict()}
     finally:
@@ -183,18 +187,21 @@ def calculate(item_id: int, cif: float = Query(..., gt=0),
 
 @app.get("/classify")
 def classify(q: str = Query(..., description="وصف منتج (قد يكون غامضًا أو اسمًا تجاريًا)"),
-             limit: int = 8) -> dict:
-    """تصنيف ذكي: يفهم المنتج ويستنتج فئته ثم يطابقها بأكواد قاعدتك الحقيقية."""
+             limit: int = Query(8, le=50), user=Depends(require("viewer"))) -> dict:
+    """تصنيف ذكي: يفهم المنتج ويستنتج فئته ثم يطابقها بأكواد قاعدتك الحقيقية (login required)."""
     conn = get_conn()
     try:
-        return classify_mod.classify(conn, active_version_id(conn), q, limit)
+        out = classify_mod.classify(conn, active_version_id(conn), q, limit)
+        audit(conn, "classify", actor_id=user.get("id"), note=q[:120])
+        return out
     finally:
         conn.close()
 
 
 @app.get("/ask")
-def ask(q: str = Query(..., description="سؤال بلغة طبيعية على النص القانوني")) -> dict:
-    """سؤال RAG على النصوص القانونية مع استشهاد بالصفحة | cited RAG over legal text."""
+def ask(q: str = Query(..., description="سؤال بلغة طبيعية على النص القانوني"),
+        user=Depends(require("viewer"))) -> dict:
+    """سؤال RAG على النصوص القانونية مع استشهاد بالصفحة | cited RAG (login required)."""
     conn = get_conn()
     try:
         return rag.ask(conn, active_version_id(conn), q)
@@ -203,7 +210,8 @@ def ask(q: str = Query(..., description="سؤال بلغة طبيعية على �
 
 
 @app.get("/versions")
-def versions() -> dict:
+def versions_public(user=Depends(require("viewer"))) -> dict:
+    """قائمة الإصدارات (تتطلّب دخول) | editions list (login required)."""
     conn = get_conn()
     try:
         rows = conn.execute(
@@ -213,6 +221,21 @@ def versions() -> dict:
         return {"versions": [dict(r) for r in rows]}
     finally:
         conn.close()
+
+
+@app.get("/update/notice")
+def update_notice(user=Depends(require("viewer"))) -> dict:
+    """تنبيه توفّر تحديث (لأي مستخدم مسجَّل، للقراءة) | read-only update notice for any user."""
+    st = update_mod.local_status(DB_PATH)
+    out = {"update_available": False, "current": (st.get("active") or {}).get("code"), "latest": None}
+    if settings.UPDATE_CHANNEL:
+        try:
+            ch = update_mod.check_channel(settings.UPDATE_CHANNEL, DB_PATH)
+            out["update_available"] = ch.get("update_available", False)
+            out["latest"] = ch.get("latest")
+        except Exception:  # noqa: BLE001 - فشل القناة لا يكسر الواجهة
+            pass
+    return out
 
 
 @app.post("/auth/login")
@@ -296,6 +319,163 @@ def update_settings(body: SettingsIn, user=Depends(require("admin"))) -> dict:
     return result
 
 
+# --- إدارة الحسابات | account management (admin only) -------------------------
+
+class UserCreate(BaseModel):
+    email: str
+    password: str
+    role: str = "viewer"
+    display_name: str | None = None
+
+
+class UserUpdate(BaseModel):
+    role: str | None = None
+    is_active: bool | None = None
+    display_name: str | None = None
+    password: str | None = None
+
+
+@app.get("/admin/users")
+def list_users_ep(user=Depends(require("admin"))) -> dict:
+    """قائمة المستخدمين (بلا أسرار) | list users, secret-free (admin)."""
+    conn = get_conn()
+    try:
+        return {"users": auth.list_users(conn)}
+    finally:
+        conn.close()
+
+
+@app.post("/admin/users")
+def create_user_ep(body: UserCreate, user=Depends(require("admin"))) -> dict:
+    """إنشاء حساب جديد | create an account (admin)."""
+    if body.role not in auth.ROLES:
+        raise HTTPException(400, "دور غير صالح | invalid role")
+    if len(body.password) < 8:
+        raise HTTPException(400, "كلمة المرور يجب ألّا تقلّ عن 8 محارف")
+    conn = get_conn()
+    try:
+        try:
+            u = auth.create_user(conn, body.email.strip(), body.password, body.role,
+                                 body.display_name, agency_id=_agency(user))
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "البريد مستخدم مسبقًا | email already exists")
+        audit(conn, "create_account", actor_id=user.get("id"), entity_table="app_user",
+              entity_id=u["id"], note=f"{body.email} ({body.role})")
+        return {"id": u["id"], "email": u["email"], "role": u["role"], "agency_id": u["agency_id"]}
+    finally:
+        conn.close()
+
+
+@app.patch("/admin/users/{uid}")
+def update_user_ep(uid: int, body: UserUpdate, user=Depends(require("admin"))) -> dict:
+    """تعديل دور/تفعيل/اسم/كلمة مرور مستخدم | update a user (admin)."""
+    conn = get_conn()
+    try:
+        target = auth.get_user(conn, uid)
+        if not target:
+            raise HTTPException(404, "المستخدم غير موجود")
+        # حماية آخر مدير نشط من التعطيل/التخفيض | protect the last active admin
+        demoting = (body.role is not None and body.role != "admin") or (body.is_active is False)
+        if target["role"] == "admin" and target["is_active"] and demoting and auth.count_active_admins(conn) <= 1:
+            raise HTTPException(400, "لا يمكن تعطيل/تخفيض آخر مدير نشط")
+        if body.role is not None and body.role not in auth.ROLES:
+            raise HTTPException(400, "دور غير صالح")
+        u = auth.update_user(conn, uid, role=body.role, is_active=body.is_active,
+                             display_name=body.display_name)
+        if body.password:
+            if len(body.password) < 8:
+                raise HTTPException(400, "كلمة المرور يجب ألّا تقلّ عن 8 محارف")
+            auth.set_password(conn, uid, body.password)
+        audit(conn, "update_account", actor_id=user.get("id"), entity_table="app_user", entity_id=uid)
+        return u
+    finally:
+        conn.close()
+
+
+@app.delete("/admin/users/{uid}")
+def delete_user_ep(uid: int, user=Depends(require("admin"))) -> dict:
+    """حذف حساب | delete an account (admin)."""
+    if uid == user.get("id"):
+        raise HTTPException(400, "لا يمكنك حذف حسابك الخاص")
+    conn = get_conn()
+    try:
+        target = auth.get_user(conn, uid)
+        if not target:
+            raise HTTPException(404, "المستخدم غير موجود")
+        if target["role"] == "admin" and target["is_active"] and auth.count_active_admins(conn) <= 1:
+            raise HTTPException(400, "لا يمكن حذف آخر مدير نشط")
+        auth.delete_user(conn, uid)
+        audit(conn, "delete_account", actor_id=user.get("id"), entity_table="app_user",
+              entity_id=uid, note=target["email"])
+        return {"deleted": uid}
+    finally:
+        conn.close()
+
+
+@app.post("/admin/tariff/import")
+async def import_tariff(file: UploadFile, code: str = Form(...), country: str = Form("Algeria"),
+                        activate: bool = Form(True), user=Depends(require("admin"))) -> dict:
+    """استيراد تعريفة من Excel/CSV إلى إصدار جديد وتفعيله (admin) | one-click tariff import.
+
+    الأعمدة المتوقَّعة (عدّلها في app/ingestion/excel_loader.COLUMN_MAP عند اللزوم):
+    code · cle · designation_ar · designation_fr · unite · DI · TVA · DC · page.
+    يُكتب إلى **قاعدة التعريفة** ضمن «إصدار مسوّدة» ثمّ يُفعَّل ذرّيًّا (بلا مساس ببيانات الوكالة).
+    """
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in (".xlsx", ".csv"):
+        raise HTTPException(400, "صيغة غير مدعومة — استخدم xlsx أو csv")
+    UPLOADS.mkdir(parents=True, exist_ok=True)
+    dest, original = security.safe_upload_path(UPLOADS, file.filename or "")
+    limit = settings.MAX_UPLOAD_MB * 1024 * 1024
+    size = 0
+    try:
+        with open(dest, "wb") as out:
+            while chunk := await file.read(1 << 20):
+                size += len(chunk)
+                if size > limit:
+                    raise HTTPException(413, f"الملف أكبر من الحدّ | exceeds {settings.MAX_UPLOAD_MB}MB")
+                out.write(chunk)
+    except HTTPException:
+        dest.unlink(missing_ok=True)
+        raise
+
+    # الاستيراد يُكتب في قاعدة التعريفة مباشرةً (اتصال مخصّص) | import into the TARIFF DB
+    tconn = sqlite3.connect(DB_PATH)
+    tconn.execute("PRAGMA busy_timeout=10000")
+    tconn.execute("PRAGMA journal_mode=WAL")
+    tconn.execute("PRAGMA foreign_keys=ON")
+    try:
+        if tconn.execute("SELECT 1 FROM tariff_version WHERE code=?", (code,)).fetchone():
+            raise HTTPException(409, f"رمز الإصدار مستخدَم مسبقًا | edition code exists: {code}")
+        vid = excel_loader.create_draft_version(tconn, code, country, source_note=f"import {original}")
+        tconn.execute("INSERT INTO source_document (version_id, filename, file_type) VALUES (?,?,?)",
+                      (vid, original, ext.lstrip(".")))
+        tconn.commit()
+        stats = excel_loader.load_rows(tconn, vid, excel_loader.read_rows(dest))
+        if activate:
+            excel_loader.activate_version(tconn, vid)
+    except HTTPException:
+        tconn.rollback()
+        raise
+    except Exception as e:  # noqa: BLE001
+        tconn.rollback()
+        import sys
+        print(f"[import] {type(e).__name__}: {e}", file=sys.stderr)
+        raise HTTPException(400, f"فشل الاستيراد | import failed: {type(e).__name__}")
+    finally:
+        tconn.close()
+
+    aconn = get_conn()
+    try:
+        audit(aconn, "tariff_import", actor_id=user.get("id"), version_id=vid,
+              note=f"{code}: {stats['items']} items, activated={activate}")
+    finally:
+        aconn.close()
+    return {"version_id": vid, "code": code, "country": country, "activated": activate,
+            "items": stats["items"], "duties": stats["duties"], "skipped": stats["skipped"],
+            "errors": stats["errors"][:10]}
+
+
 @app.post("/versions/{version_id}/activate")
 def activate(version_id: int, user=Depends(require("editor"))) -> dict:
     """تفعيل إصدار (يتطلّب دور editor فأعلى) | activate an edition (editor+)."""
@@ -304,7 +484,7 @@ def activate(version_id: int, user=Depends(require("editor"))) -> dict:
         exists = conn.execute("SELECT 1 FROM tariff_version WHERE id=?", (version_id,)).fetchone()
         if not exists:
             raise HTTPException(404, "الإصدار غير موجود")
-        activate_version(conn, version_id)
+        excel_loader.activate_version(conn, version_id)
         audit(conn, "activate_version_api", actor_id=user.get("id"),
               entity_table="tariff_version", entity_id=version_id)
         return {"activated": version_id, "status": "active"}

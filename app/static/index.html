@@ -39,9 +39,11 @@
   .role{font-size:11px;background:var(--chip);color:var(--accent);padding:1px 8px;border-radius:20px}
   .wrap{max-width:1140px;margin:0 auto;padding:18px 22px}
   .searchbar{display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap}
-  input[type=search],input[type=email],input[type=password],input[type=number]{
+  input[type=search],input[type=email],input[type=password],input[type=number],select{
     padding:13px 16px;font-size:16px;border-radius:10px;border:1px solid var(--line);
     background:var(--panel2);color:var(--txt);font-family:inherit}
+  select{padding:10px 12px;font-size:14px}
+  input[type=file]{color:var(--dim);font-size:13px}
   input[type=search]{flex:1;min-width:220px}
   input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
   button{padding:13px 22px;font-size:15px;border:0;border-radius:10px;cursor:pointer;
@@ -127,6 +129,7 @@
 
 <div class="wrap">
   <div class="warn no-print">⚠️ تحقّق دائمًا من القيمة عبر <b>رقم الصفحة</b> في الكتاب الرسمي — النظام مساعِد لا بديل.</div>
+  <div class="warn no-print" id="updBanner" style="display:none"></div>
   <div class="searchbar">
     <input type="search" id="q" placeholder="اسم المنتج (عربي/فرنسي) أو الكود… مثل: قمح · lait · 8703" aria-label="بحث">
     <button id="go">بحث</button>
@@ -158,8 +161,8 @@
 
 <!-- لوحة الإدارة (admin): إعدادات + تحديثات -->
 <div class="overlay" id="adminOverlay">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="adminTitle" style="width:min(540px,94vw)">
-    <h2 id="adminTitle">⚙️ الإدارة</h2>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="adminTitle" style="width:min(560px,94vw);max-height:88vh;overflow:auto">
+    <h2 id="adminTitle">⚙️ لوحة التحكم الإدارية</h2>
 
     <h3 style="margin-top:8px">الإعدادات</h3>
     <div class="kk">المزوّد الحالي: <b id="setProvider">—</b></div>
@@ -169,6 +172,31 @@
     <input type="text" id="setChannel" placeholder="https://updates.example.dz/latest.json">
     <div class="loginerr" id="setMsg" style="color:var(--green)"></div>
     <div style="margin-top:8px"><button id="saveSettings">حفظ الإعدادات</button></div>
+
+    <h3 style="margin-top:20px">المستخدمون</h3>
+    <div id="usersList" class="kk">…</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr auto auto;gap:6px;margin-top:8px">
+      <input id="nuEmail" type="email" placeholder="البريد">
+      <input id="nuPass" type="password" placeholder="كلمة السرّ (≥8)">
+      <select id="nuRole">
+        <option value="viewer">موظف (بحث/حاسبة)</option>
+        <option value="editor">موظف + تصاريح</option>
+        <option value="admin">مدير</option>
+      </select>
+      <button id="addUser" title="إضافة مستخدم">➕</button>
+    </div>
+    <div class="loginerr" id="usrMsg"></div>
+
+    <h3 style="margin-top:20px">تحديث التعريفة (استيراد Excel/CSV)</h3>
+    <div class="kk">الأعمدة المتوقَّعة: code · cle · designation_ar · designation_fr · unite · DI · TVA · DC · page</div>
+    <input id="impFile" type="file" accept=".csv,.xlsx" style="margin:6px 0;width:100%">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      <input id="impCode" type="text" placeholder="رمز الإصدار (مثل DZ-2025)" style="flex:1;min-width:160px">
+      <input id="impCountry" type="text" value="Algeria" style="width:120px">
+      <label class="kk" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="impActivate" checked> تفعيل فورًا</label>
+      <button id="doImport">استيراد</button>
+    </div>
+    <div id="impOut" class="kk" style="margin-top:8px"></div>
 
     <h3 style="margin-top:20px">التحديثات</h3>
     <button class="iconbtn" id="checkUpd">🔄 تحقّق من التحديثات</button>
@@ -214,10 +242,15 @@ jget('/api/info').then(i => {
   $('#ver').textContent = '📚 ' + (i.active_edition || (i.db||'').split(/[\\/]/).pop() || '');
 }).catch(()=>{});
 
+function showLoggedOut(box){
+  box.innerHTML = '<button class="iconbtn" id="loginBtn">🔑 دخول</button>';
+  $('#loginBtn').onclick = openLogin;
+  $('#results').innerHTML = '<div class="empty">🔒 سجّل الدخول للبدء بالبحث والحساب</div>';
+  $('#updBanner').style.display = 'none';
+}
 async function refreshAccount(){
   const box = $('#acct');
-  if(!token()){ box.innerHTML = '<button class="iconbtn" id="loginBtn">🔑 دخول</button>';
-    $('#loginBtn').onclick = openLogin; return; }
+  if(!token()){ showLoggedOut(box); return; }
   try{
     const me = await jget('/auth/me');
     if(me.user){
@@ -226,10 +259,11 @@ async function refreshAccount(){
       ${gear}<button class="iconbtn" id="logoutBtn">خروج</button>`;
       $('#logoutBtn').onclick = () => { localStorage.removeItem(TOKEN_KEY); refreshAccount(); };
       if(me.user.role === 'admin') $('#adminBtn').onclick = openAdmin;
-    } else { localStorage.removeItem(TOKEN_KEY); box.innerHTML = '<button class="iconbtn" id="loginBtn">🔑 دخول</button>';
-      $('#loginBtn').onclick = openLogin; }
-  }catch(_){ localStorage.removeItem(TOKEN_KEY); box.innerHTML = '<button class="iconbtn" id="loginBtn">🔑 دخول</button>';
-    $('#loginBtn').onclick = openLogin; }
+      if($('#results').textContent.includes('سجّل الدخول'))
+        $('#results').innerHTML = '<div class="empty">اكتب اسم منتج وابدأ البحث</div>';
+      refreshNotice();
+    } else { localStorage.removeItem(TOKEN_KEY); showLoggedOut(box); }
+  }catch(_){ localStorage.removeItem(TOKEN_KEY); showLoggedOut(box); }
 }
 function openLogin(){ $('#loginErr').textContent=''; $('#loginOverlay').classList.add('show'); $('#email').focus(); }
 function closeLogin(){ $('#loginOverlay').classList.remove('show'); }
@@ -251,7 +285,9 @@ $('#password').addEventListener('keydown', e => { if(e.key==='Enter') $('#loginS
 /* --- لوحة الإدارة | admin panel (settings + updates) --- */
 async function openAdmin(){
   $('#setMsg').textContent = ''; $('#updOut').innerHTML = '';
+  $('#usrMsg').textContent = ''; $('#impOut').textContent = '';
   $('#adminOverlay').classList.add('show');
+  loadUsers();
   try{
     const s = await jget('/admin/settings');
     $('#setProvider').textContent = s.provider || '—';
@@ -291,6 +327,79 @@ $('#checkUpd').onclick = async () => {
   }catch(e){ $('#updOut').textContent = errMsg(e); }
 };
 
+/* --- إدارة الحسابات | user management --- */
+async function loadUsers(){
+  try{
+    const d = await jget('/admin/users');
+    $('#usersList').innerHTML = d.users.map(u => `
+      <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)">
+        <span style="flex:1">${u.email} ${u.is_active ? '' : '<span class="kk">(معطّل)</span>'}</span>
+        <select class="roleSel" data-uid="${u.id}">
+          <option value="viewer"${u.role==='viewer'?' selected':''}>موظف</option>
+          <option value="editor"${u.role==='editor'?' selected':''}>موظف+</option>
+          <option value="admin"${u.role==='admin'?' selected':''}>مدير</option>
+        </select>
+        <button class="iconbtn delU" data-uid="${u.id}" data-email="${u.email}" title="حذف">🗑</button>
+      </div>`).join('') || '<div class="kk">لا مستخدمين</div>';
+    document.querySelectorAll('.roleSel').forEach(s => s.onchange = () => changeRole(s.dataset.uid, s.value));
+    document.querySelectorAll('.delU').forEach(b => b.onclick = () => deleteUser(b.dataset.uid, b.dataset.email));
+  }catch(e){ $('#usersList').textContent = errMsg(e); }
+}
+function usrErr(e){ $('#usrMsg').style.color = 'var(--red)'; $('#usrMsg').textContent = errMsg(e); }
+async function addUser(){
+  const email = $('#nuEmail').value.trim(), password = $('#nuPass').value, role = $('#nuRole').value;
+  if(!email || password.length < 8){ usrErr({status:400}); $('#usrMsg').textContent = 'بريد صالح وكلمة سرّ ≥ 8'; return; }
+  $('#usrMsg').style.color = 'var(--dim)'; $('#usrMsg').textContent = '…';
+  try{
+    await api('/admin/users', {method:'POST', body: JSON.stringify({email, password, role})});
+    $('#usrMsg').style.color = 'var(--green)'; $('#usrMsg').textContent = '✅ أُضيف المستخدم';
+    $('#nuEmail').value = ''; $('#nuPass').value = ''; loadUsers();
+  }catch(e){ usrErr(e); }
+}
+async function changeRole(uid, role){
+  try{ await api('/admin/users/' + uid, {method:'PATCH', body: JSON.stringify({role})}); }
+  catch(e){ usrErr(e); }
+  loadUsers();
+}
+async function deleteUser(uid, email){
+  if(!confirm('حذف الحساب ' + email + '؟')) return;
+  try{ await api('/admin/users/' + uid, {method:'DELETE'}); loadUsers(); }
+  catch(e){ usrErr(e); }
+}
+$('#addUser').onclick = addUser;
+
+/* --- استيراد التعريفة | one-click tariff import --- */
+async function doImport(){
+  const f = $('#impFile').files[0], code = $('#impCode').value.trim();
+  if(!f || !code){ $('#impOut').style.color = 'var(--red)'; $('#impOut').textContent = 'اختر ملفًا وأدخل رمز الإصدار'; return; }
+  const fd = new FormData();
+  fd.append('file', f); fd.append('code', code);
+  fd.append('country', $('#impCountry').value.trim() || 'Algeria');
+  fd.append('activate', $('#impActivate').checked ? 'true' : 'false');
+  $('#impOut').style.color = 'var(--dim)'; $('#impOut').textContent = '…جارٍ الاستيراد';
+  try{
+    const r = await fetch('/admin/tariff/import', {method:'POST', headers:{'X-API-Key': token()}, body: fd});
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok){ $('#impOut').style.color = 'var(--red)'; $('#impOut').textContent = d.detail || errMsg({status:r.status}); return; }
+    $('#impOut').style.color = 'var(--green)';
+    $('#impOut').innerHTML = `✅ استورد <b>${d.items}</b> صنفًا (${d.duties} رسمًا · ${d.skipped} مرفوض)${d.activated ? ' وفُعِّل' : ''}`;
+    jget('/api/info').then(i => { $('#ver').textContent = '📚 ' + (i.active_edition || ''); }).catch(()=>{});
+  }catch(e){ $('#impOut').style.color = 'var(--red)'; $('#impOut').textContent = 'تعذّر الاتصال بالخادم'; }
+}
+$('#doImport').onclick = doImport;
+
+/* --- تنبيه التحديث لكل المستخدمين | update notice banner --- */
+async function refreshNotice(){
+  if(!token()){ $('#updBanner').style.display = 'none'; return; }
+  try{
+    const n = await jget('/update/notice');
+    if(n.update_available){
+      $('#updBanner').style.display = 'block';
+      $('#updBanner').innerHTML = `🔔 تحديث تعريفة متاح: <b>${n.latest}</b> (الحالي ${n.current || '—'}) — أبلغ المدير لتطبيقه.`;
+    } else $('#updBanner').style.display = 'none';
+  }catch(_){ $('#updBanner').style.display = 'none'; }
+}
+
 refreshAccount();
 
 /* --- نتيجة قابلة للوحة المفاتيح | accessible result row --- */
@@ -303,6 +412,7 @@ function makeRow(html, onActivate){
 
 async function search(){
   const q = $('#q').value.trim(); if(!q) return;
+  if(!token()){ openLogin(); return; }
   const box = $('#results'); box.innerHTML = '<div class="empty">…جارٍ البحث</div>';
   try{
     const d = await jget('/search?q=' + encodeURIComponent(q) + '&limit=25');
@@ -411,6 +521,7 @@ async function calcCost(id){
 
 async function aiClassify(){
   const q = $('#q').value.trim(); if(!q) return;
+  if(!token()){ openLogin(); return; }
   const box = $('#results'); box.innerHTML = '<div class="empty">🤖 …يحلّل المنتج</div>';
   try{
     const d = await jget('/classify?q=' + encodeURIComponent(q));

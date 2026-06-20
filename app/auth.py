@@ -114,6 +114,59 @@ def has_role(user: dict[str, Any] | None, minimum: str) -> bool:
     return bool(user) and ROLES.get(user.get("role"), -1) >= ROLES[minimum]
 
 
+# --- إدارة الحسابات (للمدير) | account management (admin) ---------------------
+
+_USER_COLS = "id,email,display_name,role,agency_id,is_active,created_at"
+
+
+def list_users(conn) -> list[dict[str, Any]]:
+    ensure_users_table(conn)
+    conn.row_factory = sqlite3.Row
+    return [dict(r) for r in conn.execute(
+        f"SELECT {_USER_COLS} FROM app_user ORDER BY id").fetchall()]
+
+
+def get_user(conn, user_id: int) -> dict[str, Any] | None:
+    conn.row_factory = sqlite3.Row
+    r = conn.execute(f"SELECT {_USER_COLS} FROM app_user WHERE id=?", (user_id,)).fetchone()
+    return dict(r) if r else None
+
+
+def count_active_admins(conn) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM app_user WHERE role='admin' AND is_active=1").fetchone()[0]
+
+
+def update_user(conn, user_id: int, *, role: str | None = None,
+                is_active: bool | None = None, display_name: str | None = None) -> dict[str, Any] | None:
+    ensure_users_table(conn)
+    if not get_user(conn, user_id):
+        return None
+    if role is not None:
+        if role not in ROLES:
+            raise ValueError(f"دور غير صالح | invalid role: {role}")
+        conn.execute("UPDATE app_user SET role=? WHERE id=?", (role, user_id))
+    if is_active is not None:
+        conn.execute("UPDATE app_user SET is_active=? WHERE id=?", (1 if is_active else 0, user_id))
+    if display_name is not None:
+        conn.execute("UPDATE app_user SET display_name=? WHERE id=?", (display_name, user_id))
+    conn.commit()
+    return get_user(conn, user_id)
+
+
+def set_password(conn, user_id: int, password: str) -> bool:
+    cur = conn.execute("UPDATE app_user SET password_hash=? WHERE id=?",
+                       (hash_password(password), user_id))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def delete_user(conn, user_id: int) -> bool:
+    cur = conn.execute("DELETE FROM app_user WHERE id=?", (user_id,))
+    conn.commit()
+    return cur.rowcount > 0
+
+
 if __name__ == "__main__":  # إنشاء مستخدم من سطر الأوامر | create a user
     import argparse
     import sys
