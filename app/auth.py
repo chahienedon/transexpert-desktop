@@ -18,6 +18,11 @@ ROLES = {"viewer": 0, "editor": 1, "admin": 2}
 _ITER = 120_000
 
 
+def _hash_token(token: str) -> str:
+    """بصمة الرمز المخزَّنة (لا يُخزَّن الرمز الخام أبدًا) | stored token digest."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 def ensure_users_table(conn) -> None:
     conn.execute(
         """CREATE TABLE IF NOT EXISTS app_user (
@@ -56,10 +61,19 @@ def create_user(conn, email: str, password: str, role: str = "viewer",
     cur = conn.execute(
         """INSERT INTO app_user (email, display_name, role, password_hash, api_token)
            VALUES (?,?,?,?,?)""",
-        (email, display_name or email, role, hash_password(password), token),
+        (email, display_name or email, role, hash_password(password), _hash_token(token)),
     )
     conn.commit()
+    # يُعاد الرمز الخام مرّةً واحدة فقط؛ المُخزَّن هو بصمته | raw token returned once
     return {"id": cur.lastrowid, "email": email, "role": role, "api_token": token}
+
+
+def issue_token(conn, user_id: int) -> str:
+    """يصدر رمزًا خامًّا جديدًا ويخزّن بصمته (يُبطِل الرمز السابق) | rotate & return raw token."""
+    token = secrets.token_hex(24)
+    conn.execute("UPDATE app_user SET api_token=? WHERE id=?", (_hash_token(token), user_id))
+    conn.commit()
+    return token
 
 
 def user_by_token(conn, token: str | None) -> dict[str, Any] | None:
@@ -71,20 +85,21 @@ def user_by_token(conn, token: str | None) -> dict[str, Any] | None:
         pass
     row = conn.execute(
         "SELECT id,email,display_name,role,is_active FROM app_user WHERE api_token=? AND is_active=1",
-        (token,),
+        (_hash_token(token),),
     ).fetchone()
     return dict(row) if row else None
 
 
 def verify_login(conn, email: str, password: str) -> dict[str, Any] | None:
+    """يتحقّق من الاعتماد فقط (الرمز يُصدره المتّصل عبر issue_token)."""
     conn.row_factory = sqlite3.Row
     row = conn.execute(
-        "SELECT id,email,role,password_hash,api_token,is_active FROM app_user WHERE email=?",
+        "SELECT id,email,role,password_hash,is_active FROM app_user WHERE email=?",
         (email,),
     ).fetchone()
     if not row or not row["is_active"] or not verify_password(password, row["password_hash"]):
         return None
-    return {"id": row["id"], "email": row["email"], "role": row["role"], "api_token": row["api_token"]}
+    return {"id": row["id"], "email": row["email"], "role": row["role"]}
 
 
 def has_role(user: dict[str, Any] | None, minimum: str) -> bool:

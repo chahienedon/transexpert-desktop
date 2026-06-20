@@ -11,7 +11,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from . import redaction
 from .config import settings
+
+
+def _safe(user: str) -> str:
+    """ينقّح أيّ معطيات شخصية قبل إرسالها لمزوّد خارجي (Loi 18-07)."""
+    return redaction.redact(user) if settings.REDACT_PII_BEFORE_LLM else user
 
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -98,6 +104,7 @@ def generate_json(system: str, user: str, json_schema: dict) -> dict:
     json_schema: مخطط بسيط (object/array/string) مدعوم في Gemini وفي Claude
     (عبر output_config.format).
     """
+    user = _safe(user)
     p = provider()
     if p == "gemini":
         return json.loads(_gemini(system, user, schema=json_schema))
@@ -115,6 +122,7 @@ def generate_json(system: str, user: str, json_schema: dict) -> dict:
 
 
 def generate_text(system: str, user: str, max_tokens: int = 800) -> str:
+    user = _safe(user)
     p = provider()
     if p == "gemini":
         return _gemini(system, user, max_tokens=max_tokens)

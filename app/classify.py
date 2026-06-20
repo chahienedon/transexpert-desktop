@@ -128,7 +128,9 @@ def classify(conn, version_id: int, text: str, limit: int = 8) -> dict[str, Any]
             sug = _suggest(text)
             out["ai_used"] = True
         except Exception as e:  # مفتاح/شبكة/رفض — نسقط على البحث النصّي
-            out["ai_error"] = f"{type(e).__name__}: {e}"
+            import sys
+            print(f"[classify] LLM error: {type(e).__name__}: {e}", file=sys.stderr)
+            out["ai_error"] = "تعذّر تشغيل الذكاء الاصطناعي — عُرض بحثٌ نصّي (سُجِّل الخطأ على الخادم)."
 
     if sug:
         out.update({

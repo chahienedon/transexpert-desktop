@@ -110,10 +110,12 @@ def answer(question: str, chunks: list[RetrievedChunk]) -> dict:
     try:
         text = llm.generate_text(system, f"السؤال: {question}\n\nالمقاطع:\n{context}")
     except Exception as e:  # شبكة/مفتاح — نسقط على الاستخلاص
+        import sys
+        print(f"[rag] LLM error: {type(e).__name__}: {e}", file=sys.stderr)
         top = chunks[0]
         return {"answer": f"{top.content}\n\nالمصدر: {top.citation()}",
                 "citations": citations, "grounded": True, "mode": "extractive",
-                "ai_error": f"{type(e).__name__}: {e}"}
+                "ai_error": "تعذّر توليد الإجابة — عُرض المقطع الأعلى صلةً (سُجِّل الخطأ على الخادم)."}
 
     # تحقّق من الاستشهادات: أبقِ فقط أرقام الصفحات الموجودة فعلًا | verify citations
     valid_pages = {c.page_number for c in chunks}

@@ -1,42 +1,70 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Transit Cadet — التعريفة الجمركية الذكية</title>
 <style>
+  /* خطّ عربي احترافي (يُحمَّل محليًّا إن وُضع في static/fonts، وإلا يسقط على النظام) */
+  @font-face{font-family:"TC Arabic";font-display:swap;font-weight:400 700;
+    src:local("Cairo"),local("Noto Sans Arabic"),url("/static/fonts/Cairo.woff2") format("woff2");}
+
   :root{
     --bg:#0f1419; --panel:#1a2129; --panel2:#222b35; --line:#2d3947;
-    --txt:#e7edf3; --dim:#93a1b0; --accent:#3da9fc; --green:#3ecf8e;
-    --amber:#f6c177; --red:#ef6f6f;
+    --txt:#e7edf3; --dim:#93a1b0; --accent:#3da9fc; --accent-ink:#04121f;
+    --green:#3ecf8e; --amber:#f6c177; --red:#ef6f6f; --violet:#7c5cff;
+    --chip:#223047; --ai-bg:#221d3a; --ai-line:#3a3270;
+    --radius:12px; --radius-sm:9px; --shadow:0 6px 24px rgba(0,0,0,.35);
+    --font:"TC Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+  }
+  html[data-theme="light"]{
+    --bg:#f4f6f9; --panel:#ffffff; --panel2:#eef2f7; --line:#d6dee8;
+    --txt:#16202b; --dim:#5a6b7b; --accent:#1769c9; --accent-ink:#ffffff;
+    --green:#1d9e6a; --amber:#9a6a12; --red:#c0392b; --violet:#5a43d6;
+    --chip:#e6edf6; --ai-bg:#f0edff; --ai-line:#d6cdfa;
+    --shadow:0 6px 22px rgba(20,40,70,.12);
   }
   *{box-sizing:border-box}
-  body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);
-    color:var(--txt);line-height:1.6}
-  header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;
-    align-items:center;gap:14px;flex-wrap:wrap;background:var(--panel)}
-  header h1{font-size:19px;margin:0}
-  header .ver{font-size:13px;color:var(--green);margin-inline-start:auto}
-  .wrap{max-width:1100px;margin:0 auto;padding:18px 22px}
-  .searchbar{display:flex;gap:10px;margin-bottom:8px}
-  input[type=search]{flex:1;padding:13px 16px;font-size:16px;border-radius:10px;
-    border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
-  input[type=search]:focus{outline:none;border-color:var(--accent)}
+  body{margin:0;font-family:var(--font);background:var(--bg);color:var(--txt);line-height:1.6}
+  header{padding:14px 22px;border-bottom:1px solid var(--line);display:flex;
+    align-items:center;gap:12px;flex-wrap:wrap;background:var(--panel)}
+  header h1{font-size:18px;margin:0;display:flex;align-items:center;gap:8px}
+  header .spacer{margin-inline-start:auto}
+  .ver{font-size:12.5px;color:var(--green)}
+  .iconbtn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);
+    border-radius:10px;padding:8px 12px;cursor:pointer;font-size:13px;font-weight:600}
+  .iconbtn:hover{border-color:var(--accent)}
+  .acct{font-size:12.5px;color:var(--dim);display:flex;align-items:center;gap:8px}
+  .acct b{color:var(--txt)}
+  .role{font-size:11px;background:var(--chip);color:var(--accent);padding:1px 8px;border-radius:20px}
+  .wrap{max-width:1140px;margin:0 auto;padding:18px 22px}
+  .searchbar{display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+  input[type=search],input[type=email],input[type=password],input[type=number]{
+    padding:13px 16px;font-size:16px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--txt);font-family:inherit}
+  input[type=search]{flex:1;min-width:220px}
+  input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
   button{padding:13px 22px;font-size:15px;border:0;border-radius:10px;cursor:pointer;
-    background:var(--accent);color:#04121f;font-weight:700}
+    background:var(--accent);color:var(--accent-ink);font-weight:700;font-family:inherit}
+  button:focus-visible,.res:focus-visible,.iconbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .btn-ai{background:var(--violet);color:#fff}
   .hint{color:var(--dim);font-size:13px;margin-bottom:18px}
   .layout{display:grid;grid-template-columns:380px 1fr;gap:18px}
   @media(max-width:820px){.layout{grid-template-columns:1fr}}
-  .results,.dossier{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px}
-  .res{padding:11px 12px;border-radius:9px;cursor:pointer;border:1px solid transparent}
+  .results,.dossier{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:8px}
+  .res{padding:11px 12px;border-radius:var(--radius-sm);cursor:pointer;border:1px solid transparent;
+    background:none;width:100%;text-align:start;color:inherit;font:inherit;display:block}
   .res:hover{background:var(--panel2)}
   .res.active{background:var(--panel2);border-color:var(--accent)}
   .res .code{font-weight:700;font-family:Consolas,monospace;color:var(--accent)}
   .res .desc{font-size:14px}
-  .res .meta{font-size:12px;color:var(--dim);display:flex;gap:8px;margin-top:3px}
-  .badge{font-size:11px;padding:1px 7px;border-radius:20px;background:#223; color:var(--dim)}
+  .res .meta{font-size:12px;color:var(--dim);display:flex;gap:8px;margin-top:3px;flex-wrap:wrap}
+  .badge{font-size:11px;padding:1px 7px;border-radius:20px;background:var(--chip);color:var(--dim)}
   .dossier{padding:20px;min-height:300px}
   .empty{color:var(--dim);text-align:center;padding:60px 10px}
+  .err{color:var(--red);text-align:center;padding:40px 10px}
+  .err button{margin-top:12px;background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+  .dossier-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
   .code-big{font-family:Consolas,monospace;font-size:24px;font-weight:700;color:var(--accent)}
   .kk{font-size:13px;color:var(--dim)}
   h3{margin:20px 0 8px;font-size:14px;color:var(--accent);border-bottom:1px solid var(--line);padding-bottom:5px}
@@ -44,27 +72,65 @@
   th,td{text-align:start;padding:6px 8px;border-bottom:1px solid var(--line)}
   th{color:var(--dim);font-weight:600;font-size:12px}
   .rate{font-weight:700}
-  .restr{padding:7px 10px;border-radius:8px;background:#2a1f1f;border:1px solid #3a2a2a;
-    margin-bottom:6px;font-size:13px}
+  .restr{padding:7px 10px;border-radius:8px;background:color-mix(in srgb,var(--red) 14%,var(--panel));
+    border:1px solid color-mix(in srgb,var(--red) 30%,var(--line));margin-bottom:6px;font-size:13px}
   .restr .tag{color:var(--amber);font-weight:700}
   .src{font-size:12px;color:var(--dim);font-family:Consolas,monospace}
-  .pg{display:inline-block;background:#1e2a1e;color:var(--green);padding:0 6px;border-radius:6px;
-    font-size:12px;font-family:Consolas,monospace}
-  .warn{background:#2a2410;border:1px solid #4a3f1a;color:var(--amber);padding:8px 12px;
-    border-radius:8px;font-size:13px;margin-bottom:14px}
+  .pg{display:inline-block;background:color-mix(in srgb,var(--green) 16%,var(--panel));color:var(--green);
+    padding:0 6px;border-radius:6px;font-size:12px;font-family:Consolas,monospace}
+  .warn{background:color-mix(in srgb,var(--amber) 14%,var(--panel));
+    border:1px solid color-mix(in srgb,var(--amber) 34%,var(--line));color:var(--amber);
+    padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:14px}
+  .ai-card{background:var(--ai-bg);border:1px solid var(--ai-line);border-radius:var(--radius-sm);
+    padding:10px;margin-bottom:8px;font-size:13px}
+
+  /* نافذة تسجيل الدخول | login modal */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;
+    justify-content:center;z-index:50}
+  .overlay.show{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:22px;width:min(380px,92vw);box-shadow:var(--shadow)}
+  .modal h2{margin:0 0 4px;font-size:17px}
+  .modal p{margin:0 0 14px;color:var(--dim);font-size:13px}
+  .modal label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
+  .modal input{width:100%}
+  .modal .row{display:flex;gap:8px;margin-top:18px}
+  .modal .row button{flex:1}
+  .modal .cancel{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+  .loginerr{color:var(--red);font-size:13px;margin-top:10px;min-height:18px}
+
+  /* الطباعة وتصدير PDF للبطاقة الجمركية | print / PDF the dossier only */
+  .print-head{display:none}
+  @media print{
+    :root{--bg:#fff;--panel:#fff;--panel2:#fff;--txt:#000;--dim:#333;--line:#bbb;--accent:#000;--green:#000}
+    body{background:#fff;color:#000}
+    header,.searchbar,.hint,.warn,.results,.overlay,#printBtn,.no-print{display:none !important}
+    .wrap{max-width:none;padding:0}
+    .layout{display:block}
+    .dossier{border:0;padding:0}
+    .print-head{display:block;border-bottom:2px solid #000;margin-bottom:12px;padding-bottom:6px}
+    .print-head .agency{font-size:18px;font-weight:700}
+    .print-head .meta{font-size:12px;color:#333}
+    .pg{background:none;border:1px solid #999}
+    a[href]:after{content:""}
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>🛃 Transit Cadet — التعريفة الجمركية الذكية</h1>
+  <h1>🛃 <span>Transit Cadet</span> <span class="kk">— التعريفة الجمركية الذكية</span></h1>
+  <span class="spacer"></span>
   <span class="ver" id="ver"></span>
+  <button class="iconbtn" id="themeBtn" title="تبديل السمة">🌓 السمة</button>
+  <span class="acct" id="acct"></span>
 </header>
+
 <div class="wrap">
-  <div class="warn">⚠️ تحقّق دائمًا من القيمة عبر <b>رقم الصفحة</b> في الكتاب الرسمي — النظام مساعِد لا بديل.</div>
+  <div class="warn no-print">⚠️ تحقّق دائمًا من القيمة عبر <b>رقم الصفحة</b> في الكتاب الرسمي — النظام مساعِد لا بديل.</div>
   <div class="searchbar">
-    <input type="search" id="q" placeholder="اسم المنتج (عربي/فرنسي) أو الكود… مثل: قمح · lait · 8703">
+    <input type="search" id="q" placeholder="اسم المنتج (عربي/فرنسي) أو الكود… مثل: قمح · lait · 8703" aria-label="بحث">
     <button id="go">بحث</button>
-    <button id="ai" title="يفهم وصفًا غامضًا أو اسمًا تجاريًا ويستنتج الفئة" style="background:#7c5cff;color:#fff">🤖 فهم ذكي</button>
+    <button id="ai" class="btn-ai" title="يفهم وصفًا غامضًا أو اسمًا تجاريًا ويستنتج الفئة">🤖 فهم ذكي</button>
   </div>
   <div class="hint">بحث عادي يدعم العربية/الفرنسية/الكود. «فهم ذكي» يفهم الأوصاف الغامضة والأسماء التجارية ويستنتج الفئة الجمركية.</div>
   <div class="layout">
@@ -72,33 +138,120 @@
     <div class="dossier" id="dossier"><div class="empty">اختر صنفًا لعرض بطاقته الجمركية الكاملة</div></div>
   </div>
 </div>
+
+<!-- نافذة تسجيل الدخول -->
+<div class="overlay" id="loginOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <h2 id="loginTitle">تسجيل الدخول</h2>
+    <p>للوصول إلى بيانات العملاء والتصاريح وأدوات الإدارة.</p>
+    <label for="email">البريد الإلكتروني</label>
+    <input type="email" id="email" autocomplete="username">
+    <label for="password">كلمة المرور</label>
+    <input type="password" id="password" autocomplete="current-password">
+    <div class="loginerr" id="loginErr"></div>
+    <div class="row">
+      <button class="cancel" id="loginCancel">إلغاء</button>
+      <button id="loginSubmit">دخول</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const $ = s => document.querySelector(s);
-async function jget(u){ const r = await fetch(u); if(!r.ok) throw new Error(r.status); return r.json(); }
+const TOKEN_KEY = 'tc_token', THEME_KEY = 'tc_theme';
 
-jget('/api/info').then(i => { $('#ver').textContent = '📚 ' + (i.db||'').split(/[\\/]/).pop(); }).catch(()=>{});
+/* --- سمة | theme --- */
+(function(){ const t = localStorage.getItem(THEME_KEY); if(t) document.documentElement.dataset.theme = t; })();
+$('#themeBtn').onclick = () => {
+  const cur = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = cur; localStorage.setItem(THEME_KEY, cur);
+};
+
+/* --- شبكة + مصادقة | fetch wrapper with X-API-Key --- */
+function token(){ return localStorage.getItem(TOKEN_KEY) || ''; }
+async function api(url, opts={}){
+  const h = Object.assign({}, opts.headers||{});
+  if(token()) h['X-API-Key'] = token();
+  if(opts.body && !h['Content-Type']) h['Content-Type'] = 'application/json';
+  const r = await fetch(url, Object.assign({}, opts, {headers:h}));
+  if(!r.ok){ const e = new Error('http'); e.status = r.status; throw e; }
+  return r.json();
+}
+const jget = u => api(u);
+const ERRMAP = {400:'طلب غير صالح',401:'يلزم تسجيل الدخول',403:'صلاحية غير كافية — سجّل الدخول بدور مناسب',
+  404:'غير موجود',413:'الملف كبير جدًّا',429:'محاولات كثيرة — انتظر قليلًا',
+  503:'لا يوجد إصدار تعريفة مفعّل'};
+const errMsg = e => ERRMAP[e && e.status] || ('خطأ' + (e && e.status ? ' ('+e.status+')' : ''));
+function showErr(box, e, retry){
+  box.innerHTML = `<div class="err">${errMsg(e)}${retry?'<br><button id="retryBtn">إعادة المحاولة</button>':''}</div>`;
+  if(retry){ const b = box.querySelector('#retryBtn'); if(b) b.onclick = retry; }
+}
+
+/* --- معلومات + حساب | header info & account --- */
+jget('/api/info').then(i => {
+  $('#ver').textContent = '📚 ' + (i.active_edition || (i.db||'').split(/[\\/]/).pop() || '');
+}).catch(()=>{});
+
+async function refreshAccount(){
+  const box = $('#acct');
+  if(!token()){ box.innerHTML = '<button class="iconbtn" id="loginBtn">🔑 دخول</button>';
+    $('#loginBtn').onclick = openLogin; return; }
+  try{
+    const me = await jget('/auth/me');
+    if(me.user){ box.innerHTML = `<span><b>${me.user.email}</b> <span class="role">${me.user.role}</span></span>
+      <button class="iconbtn" id="logoutBtn">خروج</button>`;
+      $('#logoutBtn').onclick = () => { localStorage.removeItem(TOKEN_KEY); refreshAccount(); };
+    } else { localStorage.removeItem(TOKEN_KEY); box.innerHTML = '<button class="iconbtn" id="loginBtn">🔑 دخول</button>';
+      $('#loginBtn').onclick = openLogin; }
+  }catch(_){ localStorage.removeItem(TOKEN_KEY); box.innerHTML = '<button class="iconbtn" id="loginBtn">🔑 دخول</button>';
+    $('#loginBtn').onclick = openLogin; }
+}
+function openLogin(){ $('#loginErr').textContent=''; $('#loginOverlay').classList.add('show'); $('#email').focus(); }
+function closeLogin(){ $('#loginOverlay').classList.remove('show'); }
+$('#loginCancel').onclick = closeLogin;
+$('#loginOverlay').addEventListener('click', e => { if(e.target === $('#loginOverlay')) closeLogin(); });
+$('#loginSubmit').onclick = async () => {
+  const email = $('#email').value.trim(), password = $('#password').value;
+  $('#loginErr').textContent = '…';
+  try{
+    const r = await fetch('/auth/login', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({email, password})});
+    if(!r.ok){ $('#loginErr').textContent = r.status===429?'محاولات كثيرة — انتظر قليلًا':'بيانات الدخول غير صحيحة'; return; }
+    const d = await r.json(); localStorage.setItem(TOKEN_KEY, d.api_token);
+    closeLogin(); $('#password').value=''; refreshAccount();
+  }catch(_){ $('#loginErr').textContent = 'تعذّر الاتصال بالخادم'; }
+};
+$('#password').addEventListener('keydown', e => { if(e.key==='Enter') $('#loginSubmit').click(); });
+refreshAccount();
+
+/* --- نتيجة قابلة للوحة المفاتيح | accessible result row --- */
+function makeRow(html, onActivate){
+  const el = document.createElement('button'); el.className = 'res'; el.type='button';
+  el.innerHTML = html; el.onclick = onActivate;
+  el.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); onActivate(); }});
+  return el;
+}
 
 async function search(){
   const q = $('#q').value.trim(); if(!q) return;
   const box = $('#results'); box.innerHTML = '<div class="empty">…جارٍ البحث</div>';
   try{
     const d = await jget('/search?q=' + encodeURIComponent(q) + '&limit=25');
-    if(!d.results.length){ box.innerHTML = '<div class="empty">لا نتائج</div>'; return; }
+    if(!d.results.length){ box.innerHTML = '<div class="empty">لا نتائج مطابقة</div>'; return; }
     box.innerHTML = '';
     d.results.forEach((r,i) => {
-      const el = document.createElement('div'); el.className = 'res';
       const tag = {code:'كود',alias_exact:'اسم',fulltext:'نصّي',fuzzy:'ضبابي'}[r.match_type]||r.match_type;
-      el.innerHTML = `<div class="code">${r.code_dotted}</div>
+      const el = makeRow(`<div class="code">${r.code_dotted}</div>
         <div class="desc">${(r.description_ar||r.description_fr||'').slice(0,90)}</div>
         <div class="meta"><span class="badge">${tag} ${Math.round(r.score)}</span>
         <span>فصل ${r.chapter_code} · بند ${r.heading_code}</span>
-        ${r.source_page?'<span class="pg">ص.'+r.source_page+'</span>':''}</div>`;
-      el.onclick = () => { document.querySelectorAll('.res').forEach(x=>x.classList.remove('active'));
-        el.classList.add('active'); showItem(r.item_id); };
+        ${r.source_page?'<span class="pg">ص.'+r.source_page+'</span>':''}</div>`,
+        () => { document.querySelectorAll('.res').forEach(x=>x.classList.remove('active'));
+          el.classList.add('active'); showItem(r.item_id); });
       box.appendChild(el);
       if(i===0){ el.classList.add('active'); showItem(r.item_id); }
     });
-  }catch(e){ box.innerHTML = '<div class="empty">خطأ: '+e.message+'</div>'; }
+  }catch(e){ showErr(box, e, search); }
 }
 
 function rateCell(d){
@@ -108,13 +261,17 @@ function rateCell(d){
 }
 
 async function showItem(id){
-  const box = $('#dossier'); box.innerHTML = '<div class="empty">…تحميل</div>';
+  const box = $('#dossier'); box.innerHTML = '<div class="empty">…تحميل البطاقة</div>';
   try{
     const d = await jget('/items/' + id);
     const it = d.item;
     const desc = it.description_ar || it.description_fr || '—';
-    let h = `<div class="code-big">${it.code}</div>
-      <div class="kk">مفتاح التحقق: <b>${it.check_key||'—'}</b> · الوحدة: ${it.unit_qty||'—'}</div>
+    let h = `<div class="print-head"><div class="agency">المكتب / الوكالة</div>
+      <div class="meta">بطاقة جمركية — Transit Cadet · ${new Date().toLocaleDateString('ar')}</div></div>`;
+    h += `<div class="dossier-head"><div>
+        <div class="code-big">${it.code}</div>
+        <div class="kk">مفتاح التحقق: <b>${it.check_key||'—'}</b> · الوحدة: ${it.unit_qty||'—'}</div>
+      </div><button class="iconbtn no-print" id="printBtn" title="طباعة / حفظ PDF">🖨️ طباعة</button></div>
       <div style="margin-top:8px;font-size:15px">${desc}</div>`;
     if(it.description_ar && it.description_fr) h += `<div class="src">${it.description_fr}</div>`;
     h += `<div class="kk" style="margin-top:6px">الفصل ${it.chapter_code}${d.chapter&&(d.chapter.title_fr||d.chapter.title_ar)?' — '+(d.chapter.title_ar||d.chapter.title_fr):''}
@@ -151,16 +308,16 @@ async function showItem(id){
     h += `<h3>المصادر للمراجعة</h3>`;
     d.sources.forEach(s => h += `<div class="src">↳ ${s.label}: ${s.page?'<span class="pg">ص.'+s.page+'</span>':''} ${s.reference||''}</div>`);
 
-    h += `<h3>🧮 حاسبة التكلفة الجمركية</h3>
-      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-        <input id="cif" type="number" min="0" placeholder="القيمة الجمركية CIF (دج)"
-          style="flex:1;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--txt)">
+    h += `<h3 class="no-print">🧮 حاسبة التكلفة الجمركية</h3>
+      <div class="no-print" style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <input id="cif" type="number" min="0" placeholder="القيمة الجمركية CIF (دج)" style="flex:1">
         <button id="calcBtn">احسب</button></div>
-      <div id="costOut" class="kk">أدخل القيمة لحساب الرسوم الإجمالية.</div>`;
+      <div id="costOut" class="kk no-print">أدخل القيمة لحساب الرسوم الإجمالية.</div>`;
     box.innerHTML = h;
+    $('#printBtn').onclick = () => window.print();
     $('#calcBtn').onclick = () => calcCost(id);
     $('#cif').addEventListener('keydown', e => { if(e.key==='Enter') calcCost(id); });
-  }catch(e){ box.innerHTML = '<div class="empty">خطأ: '+e.message+'</div>'; }
+  }catch(e){ showErr(box, e, () => showItem(id)); }
 }
 
 async function calcCost(id){
@@ -180,7 +337,7 @@ async function calcCost(id){
     if(d.warnings && d.warnings.length)
       t += `<div style="color:var(--amber);font-size:12px;margin-top:6px">⚠ ${d.warnings.join(' · ')}</div>`;
     out.innerHTML = t;
-  }catch(e){ out.textContent = 'خطأ: ' + e.message; }
+  }catch(e){ out.textContent = errMsg(e); }
 }
 
 async function aiClassify(){
@@ -190,7 +347,7 @@ async function aiClassify(){
     const d = await jget('/classify?q=' + encodeURIComponent(q));
     let head = '';
     if(d.ai_used){
-      head = `<div style="background:#221d3a;border:1px solid #3a3270;border-radius:9px;padding:10px;margin-bottom:8px;font-size:13px">
+      head = `<div class="ai-card">
         <div><b>الفهم:</b> ${d.understanding||''}</div>
         <div class="kk" style="margin-top:4px">${d.reasoning||''}</div>
         <div class="kk" style="margin-top:4px">الثقة: <b>${d.confidence||''}</b> · فصول ${(d.likely_chapters||[]).join(', ')} · بنود ${(d.likely_headings||[]).join(', ')}</div></div>`;
@@ -200,18 +357,17 @@ async function aiClassify(){
     if(!d.candidates.length){ box.innerHTML = head + '<div class="empty">لا مرشّحين</div>'; return; }
     box.innerHTML = head;
     d.candidates.forEach((c,i) => {
-      const el = document.createElement('div'); el.className = 'res';
-      el.innerHTML = `<div class="code">${c.code_dotted}</div>
+      const el = makeRow(`<div class="code">${c.code_dotted}</div>
         <div class="desc">${(c.description||'').slice(0,90)}</div>
         <div class="meta"><span>فصل ${c.chapter_code} · بند ${c.heading_code}</span>
         ${c.source_page?'<span class="pg">ص.'+c.source_page+'</span>':''}
-        ${c.basis?'<span class="badge">'+c.basis+'</span>':''}</div>`;
-      el.onclick = () => { document.querySelectorAll('.res').forEach(x=>x.classList.remove('active'));
-        el.classList.add('active'); showItem(c.item_id); };
+        ${c.basis?'<span class="badge">'+c.basis+'</span>':''}</div>`,
+        () => { document.querySelectorAll('.res').forEach(x=>x.classList.remove('active'));
+          el.classList.add('active'); showItem(c.item_id); });
       box.appendChild(el);
       if(i===0){ el.classList.add('active'); showItem(c.item_id); }
     });
-  }catch(e){ box.innerHTML = '<div class="empty">خطأ: '+e.message+'</div>'; }
+  }catch(e){ showErr(box, e, aiClassify); }
 }
 
 $('#go').onclick = search;

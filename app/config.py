@@ -62,6 +62,28 @@ class Settings:
     # قناة التحديث: رابط أو مسار latest.json (اختياري) | update channel manifest
     UPDATE_CHANNEL: str = os.getenv("UPDATE_CHANNEL", "")
 
+    # --- أمن وحماية البيانات | security & data protection ---
+    # وضع الإنتاج: يفعّل HSTS ويعطّل /docs افتراضيًا | production hardening toggle
+    PRODUCTION: bool = os.getenv("PRODUCTION", "").lower() in ("1", "true", "yes", "on")
+    SECURITY_HEADERS: bool = os.getenv("SECURITY_HEADERS", "1").lower() in ("1", "true", "yes", "on")
+    # قائمة origins مسموحة للـ CORS (CSV)؛ فارغة = لا CORS (الواجهة same-origin)
+    CORS_ORIGINS: list = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+    # حدود الرفع | upload limits
+    MAX_UPLOAD_MB: int = int(os.getenv("MAX_UPLOAD_MB", "25"))
+    UPLOAD_ALLOWED_EXT: tuple = (".xlsx", ".xls", ".csv", ".pdf")
+    # تنقيح PII قبل أيّ LLM خارجي | redact PII before external LLM (Loi 18-07)
+    REDACT_PII_BEFORE_LLM: bool = os.getenv("REDACT_PII_BEFORE_LLM", "1").lower() in ("1", "true", "yes", "on")
+    # تحديد معدّل تسجيل الدخول | login rate-limit (محاولات / نافذة بالثواني)
+    LOGIN_RATE_LIMIT: int = int(os.getenv("LOGIN_RATE_LIMIT", "8"))
+    LOGIN_RATE_WINDOW: int = int(os.getenv("LOGIN_RATE_WINDOW", "300"))
+
+    def docs_enabled(self) -> bool:
+        """هل تُعرض /docs و /openapi؟ افتراضيًّا: مُعطّلة في الإنتاج."""
+        v = os.getenv("ENABLE_DOCS", "")
+        if v:
+            return v.lower() in ("1", "true", "yes", "on")
+        return not self.PRODUCTION
+
     @property
     def is_sqlite(self) -> bool:
         return self.DATABASE_URL.startswith("sqlite")

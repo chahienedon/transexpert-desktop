@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from .audit import audit
 from .calculator import compute_landed_cost
 
 
@@ -72,13 +73,15 @@ def _rows(conn, sql, params=()) -> list[dict]:
     return [dict(zip(cols, r)) for r in cur.fetchall()]
 
 
-def create_client(conn, name: str, nif: str = "", address: str = "", contact: str = "") -> dict:
+def create_client(conn, name: str, nif: str = "", address: str = "", contact: str = "",
+                  actor_id: int | None = None) -> dict:
     ensure_tables(conn)
     cid = conn.execute(
         "INSERT INTO client (name, nif, address, contact) VALUES (?,?,?,?)",
         (name, nif, address, contact),
     ).lastrowid
     conn.commit()
+    audit(conn, "create_client", actor_id=actor_id, entity_table="client", entity_id=cid, note=name)
     return _row(conn, "SELECT * FROM client WHERE id=?", (cid,))
 
 
@@ -87,9 +90,35 @@ def list_clients(conn) -> list[dict]:
     return _rows(conn, "SELECT * FROM client ORDER BY id DESC")
 
 
+def export_client(conn, client_id: int) -> dict | None:
+    """تصدير كامل بيانات عميل وتصاريحه (حقّ الوصول/النقل) | data-subject access export."""
+    ensure_tables(conn)
+    client = _row(conn, "SELECT * FROM client WHERE id=?", (client_id,))
+    if not client:
+        return None
+    decls = _rows(conn, "SELECT * FROM declaration WHERE client_id=? ORDER BY id", (client_id,))
+    return {"client": client, "declarations": decls}
+
+
+def anonymize_client(conn, client_id: int, actor_id: int | None = None) -> dict | None:
+    """محو هوية العميل (حقّ المحو) مع إبقاء أرقام التصاريح للسجلّ الجمركي."""
+    ensure_tables(conn)
+    if not _row(conn, "SELECT id FROM client WHERE id=?", (client_id,)):
+        return None
+    conn.execute(
+        "UPDATE client SET name='[محذوف]', nif=NULL, address=NULL, contact=NULL WHERE id=?",
+        (client_id,),
+    )
+    conn.commit()
+    audit(conn, "anonymize_client", actor_id=actor_id, entity_table="client", entity_id=client_id,
+          note="effacement / anonymisation")
+    return _row(conn, "SELECT * FROM client WHERE id=?", (client_id,))
+
+
 def create_declaration(conn, version_id: int, client_id: int, reference: str = "",
                        direction: str = "import", currency: str = "DZD",
-                       created_by: str | None = None, notes: str = "") -> dict:
+                       created_by: str | None = None, notes: str = "",
+                       actor_id: int | None = None) -> dict:
     ensure_tables(conn)
     did = conn.execute(
         """INSERT INTO declaration (version_id, client_id, reference, direction, currency,
@@ -97,6 +126,8 @@ def create_declaration(conn, version_id: int, client_id: int, reference: str = "
         (version_id, client_id, reference, direction, currency, created_by, notes),
     ).lastrowid
     conn.commit()
+    audit(conn, "create_declaration", actor_id=actor_id, entity_table="declaration",
+          entity_id=did, version_id=version_id, note=reference or None)
     return get_declaration(conn, did)
 
 
@@ -117,7 +148,7 @@ def _item_duties(conn, item_id: int) -> tuple[list[dict], dict | None]:
 
 
 def add_line(conn, declaration_id: int, item_id: int, cif_value: float,
-             quantity: float | None = None) -> dict:
+             quantity: float | None = None, actor_id: int | None = None) -> dict:
     """يضيف سطرًا ويحسب رسومه تلقائيًا عبر الحاسبة | add a line, auto-compute duties."""
     ensure_tables(conn)
     duties, item = _item_duties(conn, item_id)
@@ -136,6 +167,8 @@ def add_line(conn, declaration_id: int, item_id: int, cif_value: float,
     )
     conn.commit()
     _recompute(conn, declaration_id)
+    audit(conn, "add_declaration_line", actor_id=actor_id, entity_table="declaration",
+          entity_id=declaration_id, note=f"item {item_id}")
     return get_declaration(conn, declaration_id)
 
 
@@ -153,11 +186,13 @@ def _recompute(conn, declaration_id: int) -> None:
     conn.commit()
 
 
-def set_status(conn, declaration_id: int, status: str) -> dict:
+def set_status(conn, declaration_id: int, status: str, actor_id: int | None = None) -> dict:
     if status not in ("draft", "submitted", "cleared"):
         raise ValueError("حالة غير صالحة | invalid status")
     conn.execute("UPDATE declaration SET status=? WHERE id=?", (status, declaration_id))
     conn.commit()
+    audit(conn, "set_declaration_status", actor_id=actor_id, entity_table="declaration",
+          entity_id=declaration_id, note=status)
     return get_declaration(conn, declaration_id)
 
 

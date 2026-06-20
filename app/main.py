@@ -14,30 +14,49 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, classify as classify_mod, declarations, licensing, rag, update as update_mod
+from . import auth, classify as classify_mod, declarations, licensing, rag, security, update as update_mod
+from .audit import audit
 from .calculator import compute_landed_cost
 from .config import settings
 from .ingestion.excel_loader import activate_version
 from .search import ItemIntelligence, TariffSearchEngine
 
+_docs = settings.docs_enabled()
 app = FastAPI(
     title="Transit Cadet — التعريفة الجمركية الذكية",
     description="بحث جمركي بالاسم/الكود + ذكاء جمركي مدعوم بالمصدر",
     version=settings.APP_VERSION,
+    docs_url="/docs" if _docs else None,
+    redoc_url="/redoc" if _docs else None,
+    openapi_url="/openapi.json" if _docs else None,
 )
+
+# الوسائط الأمنية | security middleware
+if settings.SECURITY_HEADERS:
+    app.add_middleware(security.SecurityHeadersMiddleware)
+if settings.CORS_ORIGINS:
+    from fastapi.middleware.cors import CORSMiddleware
+    app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS,
+                       allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 UPLOADS = Path(settings.DEMO_DB_PATH).parent / "uploads"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 DB_PATH = settings.active_sqlite_path()   # تعريفة الجزائر الحقيقية إن وُجدت
 
+# أصول ثابتة (خطوط/صور) | static assets (fonts/images) served at /static
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
 
 def get_conn() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")   # متانة ضد الإفساد/الفقدان | durability
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
 
@@ -188,15 +207,22 @@ def versions() -> dict:
 
 
 @app.post("/auth/login")
-def login(body: Login) -> dict:
-    """تسجيل الدخول | login → returns the API token to put in X-API-Key header."""
+def login(body: Login, request: Request) -> dict:
+    """تسجيل الدخول | login → returns a fresh API token for the X-API-Key header."""
+    ip = request.client.host if request.client else "?"
+    if not security.login_limiter.allow(f"{ip}:{body.email}",
+                                        settings.LOGIN_RATE_LIMIT, settings.LOGIN_RATE_WINDOW):
+        raise HTTPException(429, "محاولات كثيرة، انتظر قليلًا | too many attempts, slow down")
     conn = get_conn()
     try:
         auth.ensure_users_table(conn)
         u = auth.verify_login(conn, body.email, body.password)
         if not u:
+            audit(conn, "login_failed", note=body.email)
             raise HTTPException(401, "بيانات الدخول غير صحيحة | invalid credentials")
-        return {"email": u["email"], "role": u["role"], "api_token": u["api_token"]}
+        token = auth.issue_token(conn, u["id"])
+        audit(conn, "login", actor_id=u["id"])
+        return {"email": u["email"], "role": u["role"], "api_token": token}
     finally:
         conn.close()
 
@@ -238,6 +264,8 @@ def activate(version_id: int, user=Depends(require("editor"))) -> dict:
         if not exists:
             raise HTTPException(404, "الإصدار غير موجود")
         activate_version(conn, version_id)
+        audit(conn, "activate_version_api", actor_id=user.get("id"),
+              entity_table="tariff_version", entity_id=version_id)
         return {"activated": version_id, "status": "active"}
     finally:
         conn.close()
@@ -247,24 +275,40 @@ def activate(version_id: int, user=Depends(require("editor"))) -> dict:
 async def upload(file: UploadFile, user=Depends(require("editor"))) -> dict:
     """رفع كتاب التعريفة (يتطلّب editor فأعلى) | upload a tariff document (editor+).
 
-    يحفظ الملف ويسجّله؛ ثم شغّل الاستيراد عبر:
-      Excel/CSV ->  python -m app.ingestion.excel_loader <file> --code ... --country ... --activate
-      PDF       ->  python -m app.ingestion.pdf_extractor <file> --version-id <id>
-    (في الإنتاج: ادفع المهمة إلى عامل Celery خلفي.)
+    محصّن ضدّ path traversal: اسم تخزين عشوائي + احتواء داخل uploads + قائمة
+    امتدادات مسموحة + سقف حجم. ثم شغّل الاستيراد المناسب (انظر docs/GUIDE.md).
     """
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in settings.UPLOAD_ALLOWED_EXT:
+        raise HTTPException(400, f"امتداد غير مسموح | extension not allowed: {ext or '—'}")
+
     UPLOADS.mkdir(parents=True, exist_ok=True)
-    dest = UPLOADS / file.filename
-    dest.write_bytes(await file.read())
+    dest, original = security.safe_upload_path(UPLOADS, file.filename or "")
+    limit = settings.MAX_UPLOAD_MB * 1024 * 1024
+    size = 0
+    try:
+        with open(dest, "wb") as out:
+            while chunk := await file.read(1 << 20):
+                size += len(chunk)
+                if size > limit:
+                    raise HTTPException(413, f"الملف أكبر من الحدّ | exceeds {settings.MAX_UPLOAD_MB}MB")
+                out.write(chunk)
+    except HTTPException:
+        dest.unlink(missing_ok=True)
+        raise
+
     conn = get_conn()
     try:
         doc_id = conn.execute(
             "INSERT INTO source_document (filename, file_type) VALUES (?,?)",
-            (file.filename, Path(file.filename).suffix.lstrip(".")),
+            (original, ext.lstrip(".")),
         ).lastrowid
         conn.commit()
+        audit(conn, "upload", actor_id=user.get("id"), entity_table="source_document",
+              entity_id=doc_id, note=original)
     finally:
         conn.close()
-    return {"saved": str(dest), "document_id": doc_id,
+    return {"saved": dest.name, "original": original, "document_id": doc_id, "size_bytes": size,
             "next": "شغّل محمّل الاستيراد المناسب (انظر الوصف)"}
 
 
@@ -299,16 +343,45 @@ class StatusIn(BaseModel):
 def create_client(body: ClientIn, user=Depends(require("editor"))) -> dict:
     conn = get_conn()
     try:
-        return declarations.create_client(conn, body.name, body.nif, body.address, body.contact)
+        return declarations.create_client(conn, body.name, body.nif, body.address, body.contact,
+                                          actor_id=user.get("id"))
     finally:
         conn.close()
 
 
 @app.get("/clients")
-def clients() -> dict:
+def clients(user=Depends(require("viewer"))) -> dict:
+    """قائمة العملاء (PII) — تتطلّب مصادقة | requires auth (returns PII)."""
     conn = get_conn()
     try:
         return {"clients": declarations.list_clients(conn)}
+    finally:
+        conn.close()
+
+
+@app.get("/clients/{client_id}/export")
+def export_client(client_id: int, user=Depends(require("viewer"))) -> dict:
+    """تصدير بيانات عميل وتصاريحه (حقّ الوصول/النقل) | data-subject access export."""
+    conn = get_conn()
+    try:
+        data = declarations.export_client(conn, client_id)
+        if not data:
+            raise HTTPException(404, "العميل غير موجود")
+        audit(conn, "export_client", actor_id=user.get("id"), entity_table="client", entity_id=client_id)
+        return data
+    finally:
+        conn.close()
+
+
+@app.delete("/clients/{client_id}")
+def erase_client(client_id: int, user=Depends(require("admin"))) -> dict:
+    """محو هوية عميل (حقّ المحو، يتطلّب admin) | anonymize a client (right to erasure)."""
+    conn = get_conn()
+    try:
+        res = declarations.anonymize_client(conn, client_id, actor_id=user.get("id"))
+        if not res:
+            raise HTTPException(404, "العميل غير موجود")
+        return {"anonymized": client_id}
     finally:
         conn.close()
 
@@ -319,7 +392,8 @@ def create_declaration(body: DeclarationIn, user=Depends(require("editor"))) -> 
     try:
         return declarations.create_declaration(
             conn, active_version_id(conn), body.client_id, body.reference,
-            body.direction, body.currency, created_by=user.get("email"), notes=body.notes)
+            body.direction, body.currency, created_by=user.get("email"), notes=body.notes,
+            actor_id=user.get("id"))
     finally:
         conn.close()
 
@@ -330,7 +404,8 @@ def add_declaration_line(decl_id: int, body: LineIn, user=Depends(require("edito
     try:
         if not declarations.get_declaration(conn, decl_id):
             raise HTTPException(404, "التصريح غير موجود")
-        return declarations.add_line(conn, decl_id, body.item_id, body.cif_value, body.quantity)
+        return declarations.add_line(conn, decl_id, body.item_id, body.cif_value, body.quantity,
+                                     actor_id=user.get("id"))
     finally:
         conn.close()
 
@@ -339,13 +414,14 @@ def add_declaration_line(decl_id: int, body: LineIn, user=Depends(require("edito
 def set_declaration_status(decl_id: int, body: StatusIn, user=Depends(require("editor"))) -> dict:
     conn = get_conn()
     try:
-        return declarations.set_status(conn, decl_id, body.status)
+        return declarations.set_status(conn, decl_id, body.status, actor_id=user.get("id"))
     finally:
         conn.close()
 
 
 @app.get("/declarations")
-def list_decls() -> dict:
+def list_decls(user=Depends(require("viewer"))) -> dict:
+    """قائمة التصاريح — تتطلّب مصادقة | requires auth."""
     conn = get_conn()
     try:
         return {"declarations": declarations.list_declarations(conn)}
@@ -354,7 +430,8 @@ def list_decls() -> dict:
 
 
 @app.get("/declarations/{decl_id}")
-def get_decl(decl_id: int) -> dict:
+def get_decl(decl_id: int, user=Depends(require("viewer"))) -> dict:
+    """تصريح كامل (يحوي بيانات العميل) — تتطلّب مصادقة | requires auth (contains PII)."""
     conn = get_conn()
     try:
         d = declarations.get_declaration(conn, decl_id)
