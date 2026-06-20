@@ -21,6 +21,13 @@ venv/
 /dist/
 *.tcu
 
+# مخرجات بناء المثبّت | desktop-installer build artifacts
+/build/
+/.build-venv/
+/Output/
+/seed/
+*.spec.bak
+
 # ملفّات التراخيص | license files (موقّعة لكلّ زبون)
 *.tcl
 

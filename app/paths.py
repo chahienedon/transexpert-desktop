@@ -29,6 +29,11 @@ def program_dir() -> Path:
     return Path(__file__).resolve().parent.parent  # جذر المستودع في التطوير
 
 
+def resource_dir() -> Path:
+    """مجلّد الموارد المحزومة | bundled resources (_MEIPASS when frozen, else program dir)."""
+    return Path(getattr(sys, "_MEIPASS", program_dir()))
+
+
 def user_data_dir() -> Path:
     """مجلّد بيانات المستخدم القابل للكتابة | writable per-user data directory."""
     base = (os.getenv("LOCALAPPDATA") or os.getenv("XDG_DATA_HOME")
