@@ -1,0 +1,78 @@
+"""الإعدادات | configuration.
+
+تحميل خفيف يعتمد متغيّرات البيئة + ملف .env اختياري، بلا أي اعتماد خارجي
+(كي يعمل النموذج التجريبي بـ stdlib وحده). في الإنتاج يمكن الترقية إلى
+pydantic-settings دون تغيير أسماء المفاتيح.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _load_dotenv(path: Path) -> None:
+    """قارئ .env بسيط (لا يدعس متغيّرات البيئة الموجودة)."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, val = line.partition("=")
+        key, val = key.strip(), val.strip().strip('"').strip("'")
+        os.environ.setdefault(key, val)
+
+
+_load_dotenv(ROOT / ".env")
+
+
+class Settings:
+    # قاعدة البيانات | database
+    DATABASE_URL: str = os.getenv(
+        "DATABASE_URL", f"sqlite:///{(ROOT / 'tariff_demo.sqlite3').as_posix()}"
+    )
+    DEMO_DB_PATH: Path = ROOT / "tariff_demo.sqlite3"
+
+    # مفتاح التحقق | check key (التحقّق معطّل افتراضيًا — قيمة معتمَة)
+    CHECK_KEY_ALGORITHM: str = os.getenv("CHECK_KEY_ALGORITHM", "")
+
+    # التضمين الدلالي | embeddings (يجب أن يطابق البُعد عمودَ VECTOR في المخطط)
+    EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "BAAI/bge-m3")
+    EMBEDDING_DIM: int = int(os.getenv("EMBEDDING_DIM", "1024"))
+
+    # مزوّدو الذكاء الاصطناعي | LLM providers (للتصنيف الذكي وإجابات RAG)
+    # Google Gemini (AI Studio) — يُفضَّل تلقائيًا إن وُجد مفتاحه
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    # Anthropic Claude (بديل)
+    ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
+    ANTHROPIC_MODEL: str = os.getenv("ANTHROPIC_MODEL", "claude-opus-4-8")
+    LLM_TIMEOUT: float = float(os.getenv("LLM_TIMEOUT", "60"))
+
+    DEFAULT_TARIFF_VERSION: str = os.getenv("DEFAULT_TARIFF_VERSION", "")
+
+    @property
+    def is_sqlite(self) -> bool:
+        return self.DATABASE_URL.startswith("sqlite")
+
+    def active_sqlite_path(self) -> Path:
+        """مسار قاعدة SQLite الفعّالة للواجهة/النموذج | resolve the SQLite DB to serve.
+
+        الأولوية: متغيّر TARIFF_DB > رابط sqlite في DATABASE_URL > تعريفة الجزائر
+        الحقيقية إن وُجدت > قاعدة العرض.
+        """
+        env = os.getenv("TARIFF_DB")
+        if env:
+            return Path(env)
+        # تُفضَّل تعريفة الجزائر الحقيقية إن وُجدت | the real Algerian tariff wins if present
+        dz = ROOT / "tariff_dz_2024.sqlite3"
+        if dz.exists():
+            return dz
+        if self.DATABASE_URL.startswith("sqlite:///"):
+            return Path(self.DATABASE_URL.replace("sqlite:///", "", 1))
+        return self.DEMO_DB_PATH
+
+
+settings = Settings()

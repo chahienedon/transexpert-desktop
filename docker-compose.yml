@@ -1,0 +1,27 @@
+# PostgreSQL 16 + pgvector لإنتاج Transit Cadet | production DB
+# التشغيل | run:   docker compose up -d
+# ثم حمّل المخطط يُطبَّق تلقائيًا من db/schema_postgres.sql عند أول إقلاع.
+# ثم رحّل بيانات الجزائر:  python scripts/sqlite_to_postgres.py
+services:
+  db:
+    image: pgvector/pgvector:pg16        # PostgreSQL 16 + امتداد pgvector جاهز
+    container_name: transit_cadet_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tariff
+      POSTGRES_PASSWORD: tariff
+      POSTGRES_DB: tariff
+    ports:
+      - "5432:5432"
+    volumes:
+      - tariff_pgdata:/var/lib/postgresql/data
+      # يُطبَّق المخطط مرة واحدة عند تهيئة قاعدة فارغة | schema runs on first init
+      - ./db/schema_postgres.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tariff -d tariff"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  tariff_pgdata:

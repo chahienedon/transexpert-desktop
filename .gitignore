@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# بيئة | env & secrets
+.env
+
+# قواعد بيانات محليّة | local databases
+*.sqlite3
+*.db
+
+# بيانات خام مرفوعة | raw uploaded tariff data
+data/raw/
+uploads/
+
+# إعدادات Claude Code المحليّة | local Claude Code state (per-machine)
+.claude/settings.local.json
+
+# أدوات | tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.idea/
+.vscode/

@@ -1,0 +1,28 @@
+# ===== Transit Cadet — المتطلبات | Python dependencies =====
+#
+# النموذج التجريبي (prototype.py) يعمل بـ Python stdlib وحده — بلا أي تثبيت.
+# للنظام الكامل (واجهة الويب/الـ API + استيراد PDF + بحث محسّن) ثبّت النواة:
+#     pip install -r requirements.txt
+#
+# الحزم الثقيلة/الاختيارية معلَّقة أدناه — ثبّتها فقط عند الحاجة (انظر docs/GUIDE.md).
+
+# --- النواة | core (web API + UI, PDF import, fuzzy search) ---
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9    # رفع الملفات في FastAPI | file uploads
+pdfplumber>=0.11           # استيراد التعريفة من PDF | PDF tariff import
+openpyxl>=3.1              # استيراد Excel/CSV | Excel/CSV import
+rapidfuzz>=3.6             # بحث ضبابي أسرع وأدقّ (وإلا يسقط تلقائيًا على difflib)
+httpx>=0.27                # عميل HTTP + اختبارات TestClient
+
+# --- اختياري | optional — ثبّتها عند الحاجة فقط ---
+# PostgreSQL للإنتاج | production database:
+#     pip install "psycopg[binary]>=3.1" pgvector
+# RAG دلالي (تضمين متجهي متعدّد اللغات) | semantic RAG embeddings (large, pulls torch):
+#     pip install sentence-transformers
+# توليد إجابات RAG بنموذج لغوي | LLM answer generation for /ask:
+#     pip install anthropic
+# استخراج جداول PDF معقّدة | complex PDF tables (requires Ghostscript):
+#     pip install "camelot-py[cv]"
+# ترقية الإعداد/الـ ORM | upgrade config & ORM:
+#     pip install pydantic-settings SQLAlchemy alembic python-dotenv
