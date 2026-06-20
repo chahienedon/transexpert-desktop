@@ -211,7 +211,7 @@ def calculate(item_id: int, cif: float = Query(..., gt=0),
         intel = engine.intelligence(item_id)
         if not intel:
             raise HTTPException(404, "السطر غير موجود")
-        bd = compute_landed_cost(intel.duties, cif, quantity)
+        bd = compute_landed_cost(intel.duties, cif, quantity, eur_rate=(settings.EUR_RATE or None))
         code = intel.item.get("code")
         # تسجيل كل عملية حساب: مَن حسب أي كود وبأي قيمة | log who computed what
         audit(conn, "calculate", actor_id=user.get("id"), entity_table="tariff_item",
@@ -329,6 +329,7 @@ class SettingsIn(BaseModel):
     gemini_api_key: str | None = None
     update_channel: str | None = None
     gemini_model: str | None = None
+    eur_rate: float | None = None
 
 
 @app.get("/admin/settings")
@@ -347,6 +348,10 @@ def update_settings(body: SettingsIn, user=Depends(require("admin"))) -> dict:
         updates["UPDATE_CHANNEL"] = body.update_channel.strip()
     if body.gemini_model:
         updates["GEMINI_MODEL"] = body.gemini_model.strip()
+    if body.eur_rate is not None:
+        if body.eur_rate <= 0:
+            raise HTTPException(400, "سعر صرف غير صالح | invalid exchange rate")
+        updates["EUR_RATE"] = str(body.eur_rate)
     result = settings_store.set_values(updates)
     conn = get_conn()
     try:

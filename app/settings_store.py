@@ -14,7 +14,9 @@ from pathlib import Path
 from .config import ROOT, settings
 
 # المفاتيح المسموح بضبطها من الواجهة | allow-list of user-writable keys
-_ALLOWED = {"GEMINI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_MODEL", "UPDATE_CHANNEL"}
+_ALLOWED = {"GEMINI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_MODEL", "UPDATE_CHANNEL", "EUR_RATE"}
+# مفاتيح رقمية تُحوَّل عند التطبيق الحيّ | keys coerced to float on live-apply
+_NUMERIC = {"EUR_RATE"}
 # المفاتيح السرّية (لا تُعاد قيمتها أبدًا) | secret keys (value never returned)
 _SECRET = {"GEMINI_API_KEY", "ANTHROPIC_API_KEY"}
 
@@ -33,9 +35,9 @@ def dotenv_path() -> Path:
 
 
 def _apply_live(key: str, value: str) -> None:
-    """يطبّق القيمة على كائن الإعدادات الحيّ (يظلّ الاسم نفسه)."""
+    """يطبّق القيمة على كائن الإعدادات الحيّ (مع تحويل المفاتيح الرقمية)."""
     if hasattr(settings, key):
-        setattr(settings, key, value)
+        setattr(settings, key, float(value) if key in _NUMERIC else value)
 
 
 def set_values(updates: dict[str, str]) -> dict:
@@ -73,5 +75,6 @@ def public_view() -> dict:
         "anthropic_key_set": bool(settings.ANTHROPIC_API_KEY),
         "gemini_model": settings.GEMINI_MODEL,
         "update_channel": settings.UPDATE_CHANNEL or "",
+        "eur_rate": float(settings.EUR_RATE),
         "dotenv": str(dotenv_path()),
     }

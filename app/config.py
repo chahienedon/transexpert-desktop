@@ -61,6 +61,10 @@ class Settings:
 
     DEFAULT_TARIFF_VERSION: str = os.getenv("DEFAULT_TARIFF_VERSION", "")
 
+    # سعر صرف اليورو لعرض الإجماليات باليورو | EUR exchange rate (1 EUR = N DZD)
+    # قيمة افتراضية قابلة للتعديل من لوحة المدير — ليست قيمة جمركية رسمية.
+    EUR_RATE: float = float(os.getenv("EUR_RATE", "150") or "150")
+
     # نسخة التطبيق وسلسلة التحديث | app version & update supply-chain
     APP_VERSION: str = "0.1.0"
     # المفتاح العامّ لناشر التحديثات (يُشحن مع التطبيق؛ الخاصّ يبقى سرًّا لدى الناشر)

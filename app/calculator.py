@@ -40,12 +40,14 @@ class CostBreakdown:
     currency: str
     quantity: float | None
     lines: list[CostLine] = field(default_factory=list)
-    total_duties: float = 0.0       # مجموع كل الرسوم | sum of all levies
+    total_duties: float = 0.0       # مجموع كل الرسوم والضرائب | sum of all levies
+    total_tax: float = 0.0          # ضريبة القيمة المضافة TVA فقط | VAT only
     landed_cost: float = 0.0        # CIF + الرسوم
+    eur_rate: float | None = None   # سعر الصرف: 1 EUR = eur_rate DZD | rate to convert to EUR
     warnings: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        d = {
             "cif": round(self.cif, 2), "currency": self.currency,
             "quantity": self.quantity,
             "lines": [{
@@ -53,21 +55,36 @@ class CostBreakdown:
                 "rate": x.rate, "base": round(x.base, 2), "amount": round(x.amount, 2),
                 "source_page": x.source_page, "note": x.note,
             } for x in self.lines],
-            "total_duties": round(self.total_duties, 2),
+            "total_customs_duty": round(_sum_code(self, "DD"), 2),  # الرسم الجمركي DD
+            "total_tax": round(self.total_tax, 2),                  # الضريبة TVA
+            "total_duties": round(self.total_duties, 2),            # إجمالي الرسوم والضرائب
             "landed_cost": round(self.landed_cost, 2),
             "effective_rate_pct": round(100 * self.total_duties / self.cif, 2) if self.cif else 0,
             "warnings": self.warnings,
         }
+        # تحويل إلى اليورو إن تَوفّر سعر صرف (والعملة الأصل دج) | EUR conversion
+        if self.eur_rate and self.eur_rate > 0 and self.currency != "EUR":
+            r = float(self.eur_rate)
+            d["eur"] = {
+                "rate": r,                                   # 1 EUR = r DZD
+                "cif": round(self.cif / r, 2),
+                "total_tax": round(self.total_tax / r, 2),
+                "total_duties": round(self.total_duties / r, 2),
+                "landed_cost": round(self.landed_cost / r, 2),
+            }
+        return d
 
 
 def compute_landed_cost(duties: list[dict[str, Any]], cif: float,
-                        quantity: float | None = None, currency: str = "DZD") -> CostBreakdown:
+                        quantity: float | None = None, currency: str = "DZD",
+                        eur_rate: float | None = None) -> CostBreakdown:
     """يحسب التفصيل من قائمة الرسوم (كما تُعيدها intelligence().duties).
 
     duties: عناصر تحوي duty_code, rate_type, rate_percent, rate_specific,
             per_unit, assiette_base, cascade_order, source_page.
+    eur_rate: سعر صرف اختياري (1 EUR = eur_rate DZD) لعرض الإجماليات باليورو.
     """
-    bd = CostBreakdown(cif=float(cif), currency=currency, quantity=quantity)
+    bd = CostBreakdown(cif=float(cif), currency=currency, quantity=quantity, eur_rate=eur_rate)
     ordered = sorted(duties, key=lambda d: (d.get("cascade_order") or 99))
     other_duties_sum = 0.0       # مجموع الرسوم غير الـ TVA (وعاء الـ TVA)
 
@@ -105,6 +122,7 @@ def compute_landed_cost(duties: list[dict[str, Any]], cif: float,
             other_duties_sum += amount
 
     bd.total_duties = sum(x.amount for x in bd.lines)
+    bd.total_tax = _sum_code(bd, "TVA")          # الضريبة على القيمة المضافة
     bd.landed_cost = bd.cif + bd.total_duties
     if not any((x.code == "TVA") for x in bd.lines):
         bd.warnings.append("لا توجد TVA في البيانات لهذا الصنف — تحقّق من الكتاب.")

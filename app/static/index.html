@@ -170,6 +170,8 @@
     <input type="password" id="setGemini" autocomplete="off">
     <label for="setChannel">رابط قناة التحديث (latest.json)</label>
     <input type="text" id="setChannel" placeholder="https://updates.example.dz/latest.json">
+    <label for="setEur">سعر صرف اليورو (1 € = ؟ دج)</label>
+    <input type="number" id="setEur" min="0" step="0.01" placeholder="مثال: 150">
     <div class="loginerr" id="setMsg" style="color:var(--green)"></div>
     <div style="margin-top:8px"><button id="saveSettings">حفظ الإعدادات</button></div>
 
@@ -292,6 +294,7 @@ async function openAdmin(){
     const s = await jget('/admin/settings');
     $('#setProvider').textContent = s.provider || '—';
     $('#setChannel').value = s.update_channel || '';
+    $('#setEur').value = s.eur_rate || '';
     $('#setGemini').value = '';
     $('#setGemini').placeholder = s.gemini_key_set ? 'مضبوط ✓ (اتركه فارغًا للإبقاء)' : 'أدخل مفتاح Gemini';
   }catch(e){ $('#setMsg').style.color = 'var(--red)'; $('#setMsg').textContent = errMsg(e); }
@@ -302,6 +305,7 @@ $('#adminOverlay').addEventListener('click', e => { if(e.target === $('#adminOve
 $('#saveSettings').onclick = async () => {
   const body = { update_channel: $('#setChannel').value.trim() };
   const g = $('#setGemini').value.trim(); if(g) body.gemini_api_key = g;
+  const er = parseFloat($('#setEur').value); if(er > 0) body.eur_rate = er;
   $('#setMsg').style.color = 'var(--dim)'; $('#setMsg').textContent = '…';
   try{
     const r = await api('/admin/settings', {method:'POST', body: JSON.stringify(body)});
@@ -499,20 +503,28 @@ async function showItem(id){
   }catch(e){ showErr(box, e, () => showItem(id)); }
 }
 
+const fmtNum = n => Number(n||0).toLocaleString('fr-DZ', {maximumFractionDigits:2});
 async function calcCost(id){
   const cif = parseFloat(($('#cif')||{}).value); if(!cif || cif<=0) return;
   const out = $('#costOut'); out.textContent = '…جارٍ الحساب';
   try{
     const d = await jget(`/calculate?item_id=${id}&cif=${cif}`);
-    let t = '<table><tr><th>الرسم</th><th>النسبة</th><th>الوعاء</th><th>المبلغ</th></tr>';
+    let t = '<table><tr><th>الرسم/الضريبة</th><th>النسبة</th><th>الوعاء</th><th>المبلغ</th></tr>';
     d.lines.forEach(l => t += `<tr><td>${l.code}</td>
       <td>${l.rate!=null ? l.rate + (l.rate_type==='ad_valorem'?'%':'') : '—'}</td>
-      <td class="src">${l.base.toLocaleString()}</td>
-      <td class="rate">${l.amount.toLocaleString()}</td></tr>`);
-    t += `</table><div style="margin-top:10px;font-size:15px">
-      إجمالي الرسوم: <b>${d.total_duties.toLocaleString()} ${d.currency}</b><br>
-      التكلفة النهائية: <b style="color:var(--green)">${d.landed_cost.toLocaleString()} ${d.currency}</b>
-      <span class="kk">· نسبة فعلية ${d.effective_rate_pct}%</span></div>`;
+      <td class="src">${fmtNum(l.base)}</td>
+      <td class="rate">${fmtNum(l.amount)}</td></tr>`);
+    t += `</table><div style="margin-top:10px;font-size:14px;line-height:1.9">
+      الرسم الجمركي (DD): <b>${fmtNum(d.total_customs_duty)} ${d.currency}</b><br>
+      الضريبة (TVA): <b>${fmtNum(d.total_tax)} ${d.currency}</b><br>
+      إجمالي الرسوم والضرائب: <b>${fmtNum(d.total_duties)} ${d.currency}</b>
+        <span class="kk">· نسبة فعلية ${d.effective_rate_pct}%</span><br>
+      التكلفة النهائية: <b style="color:var(--green);font-size:16px">${fmtNum(d.landed_cost)} ${d.currency}</b></div>`;
+    if(d.eur)
+      t += `<div style="margin-top:8px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:1.9">
+        💶 <b>باليورو</b> <span class="kk">(1€ = ${fmtNum(d.eur.rate)} دج)</span><br>
+        الضريبة: <b>${fmtNum(d.eur.total_tax)} €</b> · الرسوم والضرائب: <b>${fmtNum(d.eur.total_duties)} €</b><br>
+        إجمالي القيمة: <b style="color:var(--green)">${fmtNum(d.eur.landed_cost)} €</b></div>`;
     if(d.warnings && d.warnings.length)
       t += `<div style="color:var(--amber);font-size:12px;margin-top:6px">⚠ ${d.warnings.join(' · ')}</div>`;
     out.innerHTML = t;
