@@ -46,7 +46,8 @@ if settings.CORS_ORIGINS:
 
 UPLOADS = Path(settings.DEMO_DB_PATH).parent / "uploads"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-DB_PATH = settings.active_sqlite_path()   # تعريفة الجزائر الحقيقية إن وُجدت
+DB_PATH = settings.active_sqlite_path()       # قاعدة التعريفة (للقراءة) | tariff DB
+AGENCY_DB = settings.agency_db_path()          # قاعدة بيانات الوكالة (للكتابة) | agency DB
 
 # أصول ثابتة (خطوط/صور) | static assets (fonts/images) served at /static
 if STATIC_DIR.exists():
@@ -54,9 +55,16 @@ if STATIC_DIR.exists():
 
 
 def get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    """اتصال على قاعدة الوكالة (main) مع وصل قاعدة التعريفة للقراءة (tariff).
+
+    الكتابة (عملاء/تصاريح/مستخدمون/تدقيق) تذهب إلى قاعدة الوكالة؛ وقراءة جداول
+    التعريفة (tariff_item/duty_rate/tariff_version…) تُحَلّ تلقائيًّا إلى القاعدة
+    الموصولة لعدم وجودها في قاعدة الوكالة. فلا يمسّ تحديثُ التعريفة بياناتِ الوكالة.
+    """
+    conn = sqlite3.connect(AGENCY_DB)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")   # متانة ضد الإفساد/الفقدان | durability
+    conn.execute("ATTACH DATABASE ? AS tariff", (str(DB_PATH),))
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
 
@@ -339,22 +347,27 @@ class StatusIn(BaseModel):
     status: str
 
 
+def _agency(user) -> int:
+    """معرّف وكالة المستخدم الحالي (عزل المستأجرين) | current tenant's agency id."""
+    return (user or {}).get("agency_id", 1)
+
+
 @app.post("/clients")
 def create_client(body: ClientIn, user=Depends(require("editor"))) -> dict:
     conn = get_conn()
     try:
         return declarations.create_client(conn, body.name, body.nif, body.address, body.contact,
-                                          actor_id=user.get("id"))
+                                          actor_id=user.get("id"), agency_id=_agency(user))
     finally:
         conn.close()
 
 
 @app.get("/clients")
 def clients(user=Depends(require("viewer"))) -> dict:
-    """قائمة العملاء (PII) — تتطلّب مصادقة | requires auth (returns PII)."""
+    """قائمة عملاء وكالة المستخدم (PII) — تتطلّب مصادقة | tenant-scoped, requires auth."""
     conn = get_conn()
     try:
-        return {"clients": declarations.list_clients(conn)}
+        return {"clients": declarations.list_clients(conn, _agency(user))}
     finally:
         conn.close()
 
@@ -364,7 +377,7 @@ def export_client(client_id: int, user=Depends(require("viewer"))) -> dict:
     """تصدير بيانات عميل وتصاريحه (حقّ الوصول/النقل) | data-subject access export."""
     conn = get_conn()
     try:
-        data = declarations.export_client(conn, client_id)
+        data = declarations.export_client(conn, client_id, agency_id=_agency(user))
         if not data:
             raise HTTPException(404, "العميل غير موجود")
         audit(conn, "export_client", actor_id=user.get("id"), entity_table="client", entity_id=client_id)
@@ -378,7 +391,8 @@ def erase_client(client_id: int, user=Depends(require("admin"))) -> dict:
     """محو هوية عميل (حقّ المحو، يتطلّب admin) | anonymize a client (right to erasure)."""
     conn = get_conn()
     try:
-        res = declarations.anonymize_client(conn, client_id, actor_id=user.get("id"))
+        res = declarations.anonymize_client(conn, client_id, actor_id=user.get("id"),
+                                            agency_id=_agency(user))
         if not res:
             raise HTTPException(404, "العميل غير موجود")
         return {"anonymized": client_id}
@@ -393,7 +407,7 @@ def create_declaration(body: DeclarationIn, user=Depends(require("editor"))) -> 
         return declarations.create_declaration(
             conn, active_version_id(conn), body.client_id, body.reference,
             body.direction, body.currency, created_by=user.get("email"), notes=body.notes,
-            actor_id=user.get("id"))
+            actor_id=user.get("id"), agency_id=_agency(user))
     finally:
         conn.close()
 
@@ -402,7 +416,7 @@ def create_declaration(body: DeclarationIn, user=Depends(require("editor"))) -> 
 def add_declaration_line(decl_id: int, body: LineIn, user=Depends(require("editor"))) -> dict:
     conn = get_conn()
     try:
-        if not declarations.get_declaration(conn, decl_id):
+        if not declarations.get_declaration(conn, decl_id, agency_id=_agency(user)):
             raise HTTPException(404, "التصريح غير موجود")
         return declarations.add_line(conn, decl_id, body.item_id, body.cif_value, body.quantity,
                                      actor_id=user.get("id"))
@@ -414,17 +428,21 @@ def add_declaration_line(decl_id: int, body: LineIn, user=Depends(require("edito
 def set_declaration_status(decl_id: int, body: StatusIn, user=Depends(require("editor"))) -> dict:
     conn = get_conn()
     try:
-        return declarations.set_status(conn, decl_id, body.status, actor_id=user.get("id"))
+        d = declarations.set_status(conn, decl_id, body.status, actor_id=user.get("id"),
+                                    agency_id=_agency(user))
+        if not d:
+            raise HTTPException(404, "التصريح غير موجود")
+        return d
     finally:
         conn.close()
 
 
 @app.get("/declarations")
 def list_decls(user=Depends(require("viewer"))) -> dict:
-    """قائمة التصاريح — تتطلّب مصادقة | requires auth."""
+    """قائمة تصاريح وكالة المستخدم — تتطلّب مصادقة | tenant-scoped, requires auth."""
     conn = get_conn()
     try:
-        return {"declarations": declarations.list_declarations(conn)}
+        return {"declarations": declarations.list_declarations(conn, _agency(user))}
     finally:
         conn.close()
 
@@ -434,7 +452,7 @@ def get_decl(decl_id: int, user=Depends(require("viewer"))) -> dict:
     """تصريح كامل (يحوي بيانات العميل) — تتطلّب مصادقة | requires auth (contains PII)."""
     conn = get_conn()
     try:
-        d = declarations.get_declaration(conn, decl_id)
+        d = declarations.get_declaration(conn, decl_id, agency_id=_agency(user))
         if not d:
             raise HTTPException(404, "التصريح غير موجود")
         return d

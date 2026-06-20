@@ -16,11 +16,31 @@ from .audit import audit
 from .calculator import compute_landed_cost
 
 
+DEFAULT_AGENCY_ID = 1
+
+
 def ensure_tables(conn) -> None:
+    """ينشئ مخطّط قاعدة الوكالة (في القاعدة الكاتبة).
+
+    ملاحظة الفصل: هذه الجداول تعيش في **قاعدة الوكالة** (لا قاعدة التعريفة).
+    لذا `version_id`/`tariff_item_id` مراجعُ منطقيّة (بلا FK عابر للقواعد) إلى
+    جداول التعريفة الموصولة للقراءة. `declaration_line` يخزّن لقطةً (code/desc/
+    breakdown) فلا يحتاج مفتاحًا حيًّا إلى `tariff_item`.
+
+    عزل الوكالات (multi-tenant): كل صفّ موسوم بـ `agency_id` — شفّافٌ في النشر
+    المحلّي (وكالة افتراضية واحدة) وجاهزٌ لخدمة عدّة وكالات على قاعدة واحدة.
+    """
     conn.executescript(
         """
+        CREATE TABLE IF NOT EXISTS agency (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            name       TEXT NOT NULL,
+            nif        TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
         CREATE TABLE IF NOT EXISTS client (
             id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            agency_id  INTEGER NOT NULL DEFAULT 1 REFERENCES agency(id),
             name       TEXT NOT NULL,
             nif        TEXT,                 -- الرقم الجبائي
             address    TEXT,
@@ -29,7 +49,8 @@ def ensure_tables(conn) -> None:
         );
         CREATE TABLE IF NOT EXISTS declaration (
             id           INTEGER PRIMARY KEY AUTOINCREMENT,
-            version_id   INTEGER REFERENCES tariff_version(id),
+            agency_id    INTEGER NOT NULL DEFAULT 1 REFERENCES agency(id),
+            version_id   INTEGER,                            -- مرجع منطقيّ لقاعدة التعريفة
             client_id    INTEGER REFERENCES client(id),
             reference    TEXT,
             direction    TEXT NOT NULL DEFAULT 'import',     -- import|export
@@ -45,7 +66,7 @@ def ensure_tables(conn) -> None:
         CREATE TABLE IF NOT EXISTS declaration_line (
             id             INTEGER PRIMARY KEY AUTOINCREMENT,
             declaration_id INTEGER NOT NULL REFERENCES declaration(id) ON DELETE CASCADE,
-            tariff_item_id INTEGER,
+            tariff_item_id INTEGER,                          -- مرجع منطقيّ لقاعدة التعريفة
             code           TEXT,
             description    TEXT,
             quantity       REAL,
@@ -55,6 +76,18 @@ def ensure_tables(conn) -> None:
             line_total     REAL,
             breakdown      TEXT          -- JSON تفصيل الرسوم
         );
+        -- سجلّ تدقيق عمليات الوكالة | agency-operations audit trail
+        CREATE TABLE IF NOT EXISTS audit_log (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            actor_id     INTEGER,
+            action       TEXT NOT NULL,
+            entity_table TEXT,
+            entity_id    INTEGER,
+            version_id   INTEGER,
+            note         TEXT,
+            created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        INSERT OR IGNORE INTO agency (id, name) VALUES (1, 'الوكالة الافتراضية');
         """
     )
     conn.commit()
@@ -74,36 +107,45 @@ def _rows(conn, sql, params=()) -> list[dict]:
 
 
 def create_client(conn, name: str, nif: str = "", address: str = "", contact: str = "",
-                  actor_id: int | None = None) -> dict:
+                  actor_id: int | None = None, agency_id: int = DEFAULT_AGENCY_ID) -> dict:
     ensure_tables(conn)
     cid = conn.execute(
-        "INSERT INTO client (name, nif, address, contact) VALUES (?,?,?,?)",
-        (name, nif, address, contact),
+        "INSERT INTO client (agency_id, name, nif, address, contact) VALUES (?,?,?,?,?)",
+        (agency_id, name, nif, address, contact),
     ).lastrowid
     conn.commit()
     audit(conn, "create_client", actor_id=actor_id, entity_table="client", entity_id=cid, note=name)
     return _row(conn, "SELECT * FROM client WHERE id=?", (cid,))
 
 
-def list_clients(conn) -> list[dict]:
+def list_clients(conn, agency_id: int | None = None) -> list[dict]:
+    """قائمة العملاء؛ مصفّاة على الوكالة إن مُرِّرت (عزل المستأجرين)."""
     ensure_tables(conn)
-    return _rows(conn, "SELECT * FROM client ORDER BY id DESC")
+    if agency_id is None:
+        return _rows(conn, "SELECT * FROM client ORDER BY id DESC")
+    return _rows(conn, "SELECT * FROM client WHERE agency_id=? ORDER BY id DESC", (agency_id,))
 
 
-def export_client(conn, client_id: int) -> dict | None:
+def export_client(conn, client_id: int, agency_id: int | None = None) -> dict | None:
     """تصدير كامل بيانات عميل وتصاريحه (حقّ الوصول/النقل) | data-subject access export."""
     ensure_tables(conn)
-    client = _row(conn, "SELECT * FROM client WHERE id=?", (client_id,))
+    if agency_id is None:
+        client = _row(conn, "SELECT * FROM client WHERE id=?", (client_id,))
+    else:
+        client = _row(conn, "SELECT * FROM client WHERE id=? AND agency_id=?", (client_id, agency_id))
     if not client:
         return None
     decls = _rows(conn, "SELECT * FROM declaration WHERE client_id=? ORDER BY id", (client_id,))
     return {"client": client, "declarations": decls}
 
 
-def anonymize_client(conn, client_id: int, actor_id: int | None = None) -> dict | None:
+def anonymize_client(conn, client_id: int, actor_id: int | None = None,
+                     agency_id: int | None = None) -> dict | None:
     """محو هوية العميل (حقّ المحو) مع إبقاء أرقام التصاريح للسجلّ الجمركي."""
     ensure_tables(conn)
-    if not _row(conn, "SELECT id FROM client WHERE id=?", (client_id,)):
+    scope = "" if agency_id is None else " AND agency_id=?"
+    params = (client_id,) if agency_id is None else (client_id, agency_id)
+    if not _row(conn, f"SELECT id FROM client WHERE id=?{scope}", params):
         return None
     conn.execute(
         "UPDATE client SET name='[محذوف]', nif=NULL, address=NULL, contact=NULL WHERE id=?",
@@ -118,12 +160,12 @@ def anonymize_client(conn, client_id: int, actor_id: int | None = None) -> dict 
 def create_declaration(conn, version_id: int, client_id: int, reference: str = "",
                        direction: str = "import", currency: str = "DZD",
                        created_by: str | None = None, notes: str = "",
-                       actor_id: int | None = None) -> dict:
+                       actor_id: int | None = None, agency_id: int = DEFAULT_AGENCY_ID) -> dict:
     ensure_tables(conn)
     did = conn.execute(
-        """INSERT INTO declaration (version_id, client_id, reference, direction, currency,
-           created_by, notes) VALUES (?,?,?,?,?,?,?)""",
-        (version_id, client_id, reference, direction, currency, created_by, notes),
+        """INSERT INTO declaration (agency_id, version_id, client_id, reference, direction,
+           currency, created_by, notes) VALUES (?,?,?,?,?,?,?,?)""",
+        (agency_id, version_id, client_id, reference, direction, currency, created_by, notes),
     ).lastrowid
     conn.commit()
     audit(conn, "create_declaration", actor_id=actor_id, entity_table="declaration",
@@ -186,19 +228,13 @@ def _recompute(conn, declaration_id: int) -> None:
     conn.commit()
 
 
-def set_status(conn, declaration_id: int, status: str, actor_id: int | None = None) -> dict:
-    if status not in ("draft", "submitted", "cleared"):
-        raise ValueError("حالة غير صالحة | invalid status")
-    conn.execute("UPDATE declaration SET status=? WHERE id=?", (status, declaration_id))
-    conn.commit()
-    audit(conn, "set_declaration_status", actor_id=actor_id, entity_table="declaration",
-          entity_id=declaration_id, note=status)
-    return get_declaration(conn, declaration_id)
-
-
-def get_declaration(conn, declaration_id: int) -> dict | None:
+def get_declaration(conn, declaration_id: int, agency_id: int | None = None) -> dict | None:
     ensure_tables(conn)
-    d = _row(conn, "SELECT * FROM declaration WHERE id=?", (declaration_id,))
+    if agency_id is None:
+        d = _row(conn, "SELECT * FROM declaration WHERE id=?", (declaration_id,))
+    else:
+        d = _row(conn, "SELECT * FROM declaration WHERE id=? AND agency_id=?",
+                 (declaration_id, agency_id))
     if not d:
         return None
     d["client"] = _row(conn, "SELECT * FROM client WHERE id=?", (d["client_id"],))
@@ -214,11 +250,27 @@ def get_declaration(conn, declaration_id: int) -> dict | None:
     return d
 
 
-def list_declarations(conn) -> list[dict]:
+def list_declarations(conn, agency_id: int | None = None) -> list[dict]:
     ensure_tables(conn)
+    where = "" if agency_id is None else " WHERE d.agency_id=?"
+    params = () if agency_id is None else (agency_id,)
     return _rows(
         conn,
-        """SELECT d.id, d.reference, d.direction, d.status, d.currency, d.total_cif,
+        f"""SELECT d.id, d.reference, d.direction, d.status, d.currency, d.total_cif,
                   d.total_duties, d.total_landed, d.created_at, c.name AS client_name
-           FROM declaration d LEFT JOIN client c ON c.id=d.client_id ORDER BY d.id DESC""",
+           FROM declaration d LEFT JOIN client c ON c.id=d.client_id{where} ORDER BY d.id DESC""",
+        params,
     )
+
+
+def set_status(conn, declaration_id: int, status: str, actor_id: int | None = None,
+               agency_id: int | None = None) -> dict | None:
+    if status not in ("draft", "submitted", "cleared"):
+        raise ValueError("حالة غير صالحة | invalid status")
+    if agency_id is not None and not get_declaration(conn, declaration_id, agency_id):
+        return None
+    conn.execute("UPDATE declaration SET status=? WHERE id=?", (status, declaration_id))
+    conn.commit()
+    audit(conn, "set_declaration_status", actor_id=actor_id, entity_table="declaration",
+          entity_id=declaration_id, note=status)
+    return get_declaration(conn, declaration_id)

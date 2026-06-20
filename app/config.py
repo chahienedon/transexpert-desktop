@@ -89,10 +89,11 @@ class Settings:
         return self.DATABASE_URL.startswith("sqlite")
 
     def active_sqlite_path(self) -> Path:
-        """مسار قاعدة SQLite الفعّالة للواجهة/النموذج | resolve the SQLite DB to serve.
+        """مسار قاعدة **التعريفة** (للقراءة) | resolve the read-only TARIFF DB.
 
         الأولوية: متغيّر TARIFF_DB > رابط sqlite في DATABASE_URL > تعريفة الجزائر
-        الحقيقية إن وُجدت > قاعدة العرض.
+        الحقيقية إن وُجدت > قاعدة العرض. هذه القاعدة تُحدَّث عبر سلسلة التحديث ولا
+        تحوي أيّ بيانات وكالة (PII).
         """
         env = os.getenv("TARIFF_DB")
         if env:
@@ -104,6 +105,19 @@ class Settings:
         if self.DATABASE_URL.startswith("sqlite:///"):
             return Path(self.DATABASE_URL.replace("sqlite:///", "", 1))
         return self.DEMO_DB_PATH
+
+    def agency_db_path(self) -> Path:
+        """مسار قاعدة **بيانات الوكالة** (للكتابة) | resolve the writable AGENCY DB.
+
+        تحوي العملاء والتصاريح والمستخدمين (PII). **منفصلة عن قاعدة التعريفة** كي
+        لا يمسّها التحديث، وتعيش في مجلّد قابل للكتابة (%LOCALAPPDATA% بعد التثبيت).
+        الأولوية: متغيّر AGENCY_DB > مجلّد البيانات القابل للكتابة.
+        """
+        env = os.getenv("AGENCY_DB")
+        if env:
+            return Path(env)
+        from .paths import writable_data_dir
+        return writable_data_dir() / "agency.sqlite3"
 
 
 settings = Settings()
