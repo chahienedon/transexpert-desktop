@@ -371,6 +371,7 @@ class AgencyIn(BaseModel):
     email: str | None = None
     address: str | None = None
     website: str | None = None
+    logo: str | None = None        # data URL لصورة الشعار، أو "" لمسحه
 
 
 @app.get("/agency")
@@ -385,18 +386,61 @@ def agency_info(user=Depends(require("viewer"))) -> dict:
 
 @app.patch("/admin/agency")
 def update_agency_ep(body: AgencyIn, user=Depends(require("admin"))) -> dict:
-    """تعديل معلومات الوكالة والاتصال (المدير فقط) | edit agency contact info (admin)."""
+    """تعديل معلومات الوكالة والاتصال والشعار (المدير فقط) | edit agency (admin)."""
+    if body.logo:   # تحقّق من الشعار (صورة + حجم) | validate the logo data URL
+        if not body.logo.startswith("data:image/"):
+            raise HTTPException(400, "الشعار يجب أن يكون صورة | logo must be an image")
+        if len(body.logo) > 300_000:
+            raise HTTPException(413, "حجم الشعار كبير (~200KB حدًّا) | logo too large")
     conn = get_conn()
     try:
         try:
             ag = declarations.update_agency(
                 conn, _agency(user), name=body.name, nif=body.nif, phone=body.phone,
-                email=body.email, address=body.address, website=body.website)
+                email=body.email, address=body.address, website=body.website, logo=body.logo)
         except ValueError as e:
             raise HTTPException(400, str(e))
         audit(conn, "update_agency", actor_id=user.get("id"),
               entity_table="agency", entity_id=_agency(user))
         return {"agency": ag}
+    finally:
+        conn.close()
+
+
+@app.get("/dashboard")
+def dashboard(user=Depends(require("viewer"))) -> dict:
+    """لوحة معلومات وكالة المستخدم (إحصاءات + نشاط) | tenant-scoped dashboard stats."""
+    ag = _agency(user)
+    conn = get_conn()
+    try:
+        st = update_mod.local_status(DB_PATH)
+        active = st.get("active") or {}
+        item_count = 0
+        try:
+            vid = active_version_id(conn)
+            item_count = conn.execute(
+                "SELECT COUNT(*) FROM tariff_item WHERE version_id=?", (vid,)).fetchone()[0]
+        except Exception:  # noqa: BLE001 - لا إصدار نشط
+            pass
+        clients = conn.execute("SELECT COUNT(*) FROM client WHERE agency_id=?", (ag,)).fetchone()[0]
+        by_status = {r["status"]: r["c"] for r in conn.execute(
+            "SELECT status, COUNT(*) c FROM declaration WHERE agency_id=? GROUP BY status", (ag,)).fetchall()}
+        users = conn.execute(
+            "SELECT COUNT(*) FROM app_user WHERE agency_id=? AND is_active=1", (ag,)).fetchone()[0]
+        recent = [dict(r) for r in conn.execute(
+            "SELECT a.action, a.created_at, u.email FROM audit_log a "
+            "JOIN app_user u ON u.id = a.actor_id WHERE u.agency_id=? "
+            "ORDER BY a.id DESC LIMIT 8", (ag,)).fetchall()]
+        return {
+            "agency": declarations.get_agency(conn, ag),
+            "app_version": settings.APP_VERSION,
+            "active_edition": active.get("code"), "edition_year": active.get("edition_year"),
+            "tariff_items": item_count,
+            "clients": clients,
+            "declarations": {"total": sum(by_status.values()), "by_status": by_status},
+            "users": users,
+            "recent": recent,
+        }
     finally:
         conn.close()
 

@@ -40,6 +40,7 @@ def ensure_tables(conn) -> None:
             email      TEXT,
             address    TEXT,
             website    TEXT,
+            logo       TEXT,                 -- شعار (data URL) | logo as a data URL
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         );
         CREATE TABLE IF NOT EXISTS client (
@@ -96,7 +97,7 @@ def ensure_tables(conn) -> None:
     )
     # ترقية دفاعية لقاعدة وكالة قديمة بلا أعمدة الاتصال | defensive upgrade
     cols = {r[1] for r in conn.execute("PRAGMA table_info(agency)").fetchall()}
-    for c in ("phone", "email", "address", "website"):
+    for c in ("phone", "email", "address", "website", "logo"):
         if c not in cols:
             conn.execute(f"ALTER TABLE agency ADD COLUMN {c} TEXT")
     conn.commit()
@@ -104,24 +105,25 @@ def ensure_tables(conn) -> None:
 
 # --- معلومات الوكالة/الاتصال | agency (contact) info -------------------------
 
-_AGENCY_COLS = "id,name,nif,phone,email,address,website"
+_AGENCY_COLS = "id,name,nif,phone,email,address,website,logo"
 
 
 def get_agency(conn, agency_id: int = DEFAULT_AGENCY_ID) -> dict | None:
-    """معلومات الوكالة (الاسم + الاتصال) للعرض/الطباعة."""
+    """معلومات الوكالة (الاسم + الاتصال + الشعار) للعرض/الطباعة."""
     ensure_tables(conn)
     return _row(conn, f"SELECT {_AGENCY_COLS} FROM agency WHERE id=?", (agency_id,))
 
 
 def update_agency(conn, agency_id: int, *, name: str | None = None, nif: str | None = None,
                   phone: str | None = None, email: str | None = None,
-                  address: str | None = None, website: str | None = None) -> dict | None:
-    """تعديل معلومات الوكالة (للمدير). الحقول None تُترك دون تغيير."""
+                  address: str | None = None, website: str | None = None,
+                  logo: str | None = None) -> dict | None:
+    """تعديل معلومات الوكالة (للمدير). الحقول None تُترك دون تغيير. logo='' يمسح الشعار."""
     ensure_tables(conn)
     if not _row(conn, "SELECT id FROM agency WHERE id=?", (agency_id,)):
         return None
     fields = {"name": name, "nif": nif, "phone": phone, "email": email,
-              "address": address, "website": website}
+              "address": address, "website": website, "logo": logo}
     sets, vals = [], []
     for col, val in fields.items():
         if val is not None:

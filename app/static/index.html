@@ -166,6 +166,16 @@
   .foot-agency .ct{display:flex;gap:14px;flex-wrap:wrap;margin-top:3px}
   .foot-agency .ct span{display:inline-flex;align-items:center;gap:5px}
   .foot-brand{display:flex;align-items:center;gap:7px;font-weight:600;white-space:nowrap}
+  #footLogo{height:26px;border-radius:6px;background:#fff;padding:2px}
+
+  /* لوحة المعلومات | dashboard */
+  .dash-head{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .dash-head h2{margin:0;font-size:18px;font-weight:800}
+  .statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px}
+  .statcard{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;transition:.15s border-color}
+  .statcard:hover{border-color:var(--accent)}
+  .statval{font-size:26px;font-weight:800;color:var(--accent);font-family:var(--mono);font-variant-numeric:tabular-nums;line-height:1.1}
+  .statlbl{font-size:12.5px;color:var(--dim);margin-top:4px}
 
   /* أشرطة التمرير | scrollbars */
   *::-webkit-scrollbar{width:10px;height:10px}
@@ -232,7 +242,10 @@
 <footer class="appfoot" id="appfoot" style="display:none">
   <div class="foot-inner">
     <div class="foot-agency">
-      <b id="footName">—</b>
+      <div style="display:flex;align-items:center;gap:8px">
+        <img id="footLogo" alt="" style="display:none">
+        <b id="footName">—</b>
+      </div>
       <span class="ct kk" id="footContact"></span>
     </div>
     <div class="foot-brand">🛡️ TRANSEXPERT <span class="kk">· نظام التعريفة الجمركية الذكي</span></div>
@@ -282,6 +295,12 @@
     </div>
     <input id="agAddr" type="text" placeholder="العنوان" style="margin-top:6px;width:100%">
     <input id="agWeb" type="text" placeholder="الموقع الإلكتروني" style="margin-top:6px;width:100%">
+    <label for="agLogoFile">شعار الوكالة (صورة ≤ 200KB — يظهر في التذييل والطباعة)</label>
+    <div style="display:flex;align-items:center;gap:10px">
+      <img id="agLogoPreview" alt="" style="height:40px;border-radius:8px;border:1px solid var(--line);background:#fff;padding:2px;display:none">
+      <input id="agLogoFile" type="file" accept="image/*" style="flex:1">
+      <button class="iconbtn" id="agLogoClear" type="button" title="إزالة الشعار">🗑</button>
+    </div>
     <div class="loginerr" id="agMsg" style="color:var(--green)"></div>
     <div style="margin-top:8px"><button id="saveAgency">حفظ معلومات الوكالة</button></div>
 
@@ -365,14 +384,17 @@ async function refreshAccount(){
     const me = await jget('/auth/me');
     if(me.user){
       const gear = me.user.role === 'admin' ? '<button class="iconbtn" id="adminBtn">⚙️ الإدارة</button>' : '';
-      box.innerHTML = `<span><b>${me.user.email}</b> <span class="role">${me.user.role}</span></span>
+      box.innerHTML = `<button class="iconbtn" id="homeBtn" title="لوحة المعلومات">🏠</button>
+      <span><b>${me.user.email}</b> <span class="role">${me.user.role}</span></span>
       ${gear}<button class="iconbtn" id="logoutBtn">خروج</button>`;
+      $('#homeBtn').onclick = renderDashboard;
       $('#logoutBtn').onclick = () => { localStorage.removeItem(TOKEN_KEY); refreshAccount(); };
       if(me.user.role === 'admin') $('#adminBtn').onclick = openAdmin;
       if($('#results').textContent.includes('سجّل الدخول'))
         $('#results').innerHTML = '<div class="empty">اكتب اسم منتج وابدأ البحث</div>';
       refreshNotice();
       refreshAgency();
+      renderDashboard();
     } else { localStorage.removeItem(TOKEN_KEY); showLoggedOut(box); }
   }catch(_){ localStorage.removeItem(TOKEN_KEY); showLoggedOut(box); }
 }
@@ -512,13 +534,16 @@ async function refreshNotice(){
   }catch(_){ $('#updBanner').style.display = 'none'; }
 }
 
-/* --- معلومات الوكالة | agency contact (footer + print + admin form) --- */
+/* --- معلومات الوكالة + الشعار | agency contact + logo (footer/print/admin) --- */
+let agLogoData = undefined;   // undefined=بلا تغيير · ""=مسح · نص=شعار جديد
 async function refreshAgency(){
   if(!token()){ $('#appfoot').style.display = 'none'; return; }
   try{
     AGENCY = (await jget('/agency')).agency || null;
     if(!AGENCY){ $('#appfoot').style.display = 'none'; return; }
     $('#footName').textContent = AGENCY.name || '';
+    if(AGENCY.logo){ $('#footLogo').src = AGENCY.logo; $('#footLogo').style.display = 'inline-block'; }
+    else $('#footLogo').style.display = 'none';
     const parts = [];
     if(AGENCY.phone) parts.push('📞 ' + AGENCY.phone);
     if(AGENCY.email) parts.push('✉️ ' + AGENCY.email);
@@ -529,24 +554,68 @@ async function refreshAgency(){
   }catch(_){ $('#appfoot').style.display = 'none'; }
 }
 async function loadAgencyForm(){
+  agLogoData = undefined; $('#agLogoFile').value = '';
   try{
     const a = (await jget('/agency')).agency || {};
     $('#agName').value = a.name || ''; $('#agPhone').value = a.phone || '';
     $('#agEmail').value = a.email || ''; $('#agAddr').value = a.address || '';
     $('#agWeb').value = a.website || '';
+    if(a.logo){ $('#agLogoPreview').src = a.logo; $('#agLogoPreview').style.display = 'inline-block'; }
+    else $('#agLogoPreview').style.display = 'none';
   }catch(_){}
 }
+$('#agLogoFile').onchange = () => {
+  const f = $('#agLogoFile').files[0]; if(!f) return;
+  if(f.size > 200*1024){ $('#agMsg').style.color='var(--red)'; $('#agMsg').textContent='الصورة كبيرة (الحدّ 200KB)'; $('#agLogoFile').value=''; return; }
+  const rd = new FileReader();
+  rd.onload = () => { agLogoData = rd.result; $('#agLogoPreview').src = agLogoData; $('#agLogoPreview').style.display='inline-block'; };
+  rd.readAsDataURL(f);
+};
+$('#agLogoClear').onclick = () => { agLogoData = ''; $('#agLogoPreview').style.display='none'; $('#agLogoFile').value=''; };
 $('#saveAgency').onclick = async () => {
   const body = { name: $('#agName').value.trim(), phone: $('#agPhone').value.trim(),
     email: $('#agEmail').value.trim(), address: $('#agAddr').value.trim(), website: $('#agWeb').value.trim() };
   if(!body.name){ $('#agMsg').style.color = 'var(--red)'; $('#agMsg').textContent = 'اسم الوكالة مطلوب'; return; }
+  if(agLogoData !== undefined) body.logo = agLogoData;
   $('#agMsg').style.color = 'var(--dim)'; $('#agMsg').textContent = '…';
   try{
     await api('/admin/agency', {method:'PATCH', body: JSON.stringify(body)});
     $('#agMsg').style.color = 'var(--green)'; $('#agMsg').textContent = '✅ حُفظت معلومات الوكالة';
-    refreshAgency();
+    agLogoData = undefined; refreshAgency();
   }catch(e){ $('#agMsg').style.color = 'var(--red)'; $('#agMsg').textContent = errMsg(e); }
 };
+
+/* --- لوحة المعلومات | dashboard --- */
+const _ACTLABEL = {login:'تسجيل دخول',login_failed:'دخول فاشل',create_client:'إنشاء عميل',
+  create_declaration:'إنشاء تصريح',add_declaration_line:'إضافة سطر',set_declaration_status:'تغيير حالة تصريح',
+  calculate:'حساب تكلفة',classify:'تصنيف ذكي',tariff_import:'استيراد تعريفة',update_settings:'تعديل إعدادات',
+  update_agency:'تعديل الوكالة',create_account:'إنشاء حساب',update_account:'تعديل حساب',delete_account:'حذف حساب',
+  anonymize_client:'محو عميل',export_client:'تصدير عميل',activate_version_api:'تفعيل إصدار',apply_update:'تطبيق تحديث'};
+async function renderDashboard(){
+  if(!token()) return;
+  const box = $('#dossier'); box.innerHTML = '<div class="empty">…تحميل لوحة المعلومات</div>';
+  try{
+    const d = await jget('/dashboard');
+    const decl = d.declarations || {total:0, by_status:{}};
+    const sub = Object.entries(decl.by_status||{}).map(([k,v]) => ({draft:'مسوّدة',submitted:'مودعة',cleared:'مُخلَّصة'}[k]||k)+' '+v).join(' · ');
+    const card = (label,val,extra) => `<div class="statcard"><div class="statval">${val}</div><div class="statlbl">${label}</div>${extra?'<div class="kk" style="margin-top:3px">'+extra+'</div>':''}</div>`;
+    let h = `<div class="dash-head"><h2>لوحة المعلومات</h2>
+      <div class="kk" style="margin-top:3px">${(d.agency&&d.agency.name)||''} · الإصدار النشط <b>${d.active_edition||'—'}</b>${d.edition_year?(' ('+d.edition_year+')'):''} · النسخة ${d.app_version||''}</div></div>
+      <div class="statgrid">
+        ${card('أصناف التعريفة', Number(d.tariff_items||0).toLocaleString('fr-DZ'))}
+        ${card('العملاء', d.clients||0)}
+        ${card('التصاريح', decl.total||0, sub)}
+        ${card('المستخدمون', d.users||0)}
+      </div>`;
+    if(d.recent && d.recent.length){
+      h += `<h3>النشاط الأخير</h3><table><tr><th>العملية</th><th>المستخدم</th><th>الوقت</th></tr>`;
+      d.recent.forEach(r => h += `<tr><td>${_ACTLABEL[r.action]||r.action}</td><td class="src">${r.email||'—'}</td><td class="kk">${(r.created_at||'').replace('T',' ').slice(0,16)}</td></tr>`);
+      h += `</table>`;
+    }
+    h += `<div class="kk" style="margin-top:16px">💡 ابحث عن صنف أعلاه لعرض بطاقته الجمركية وحاسبة التكلفة.</div>`;
+    box.innerHTML = h;
+  }catch(e){ box.innerHTML = '<div class="empty">اختر صنفًا لعرض بطاقته الجمركية الكاملة</div>'; }
+}
 
 refreshAccount();
 
@@ -595,7 +664,8 @@ async function showItem(id){
     const desc = it.description_ar || it.description_fr || '—';
     const _ag = AGENCY || {};
     const _agc = [_ag.phone, _ag.email, _ag.address, _ag.website].filter(Boolean).join(' · ');
-    let h = `<div class="print-head"><div class="agency">${_ag.name || 'المكتب / الوكالة'}</div>
+    const _aglogo = _ag.logo ? `<img src="${_ag.logo}" alt="" style="height:46px;float:inline-start;margin-inline-end:12px">` : '';
+    let h = `<div class="print-head">${_aglogo}<div class="agency">${_ag.name || 'المكتب / الوكالة'}</div>
       <div class="meta">${_agc ? _agc + ' — ' : ''}بطاقة جمركية TRANSEXPERT · ${new Date().toLocaleDateString('ar')}</div></div>`;
     h += `<div class="dossier-head"><div>
         <div class="code-big">${it.code}</div>
