@@ -11,6 +11,8 @@
 
 > 📚 **الوثائق الكاملة:**
 > [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — شرح كل ملفّ وكيفية تعديله والتعامل معه ·
+> [`docs/DEV_GUIDE.md`](docs/DEV_GUIDE.md) — دليل ربط البرنامج بسلسلة التحديث وكيفية التطوير ·
+> [`docs/TECH_DOCS.md`](docs/TECH_DOCS.md) — مرجع الدوال ونظام الحسابات ·
 > [`docs/SECURITY.md`](docs/SECURITY.md) — الأمن وحماية البيانات (Loi 18-07) ·
 > [`docs/UPDATES.md`](docs/UPDATES.md) — سلسلة التحديث ·
 > [`docs/INSTALLER.md`](docs/INSTALLER.md) — التحويل إلى مثبّت ويندوز ·
