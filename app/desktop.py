@@ -134,18 +134,18 @@ def main() -> None:
     atexit.register(srv.stop)
 
     if not wait_ready(base):
-        webview.create_window("Transit Cadet — خطأ بدء التشغيل",
+        webview.create_window("TRANSEXPERT — خطأ بدء التشغيل",
                               html="<h2 dir='rtl'>تعذّر بدء الخادم المحلّي.</h2>")
         webview.start()
         return
 
     if needs_admin:
         api = _AdminSetupAPI(base)
-        win = webview.create_window("Transit Cadet — إعداد أوّل مدير",
+        win = webview.create_window("TRANSEXPERT — إعداد أوّل مدير",
                                     html=_ADMIN_SETUP_HTML, js_api=api, width=560, height=520)
         api.window = win
     else:
-        webview.create_window("Transit Cadet — التعريفة الجمركية الذكية", base,
+        webview.create_window("TRANSEXPERT — التعريفة الجمركية الذكية", base,
                               width=1280, height=860, min_size=(1024, 700))
     webview.start()   # يحجب حتى يُغلق المستخدم النافذة → atexit يُغلق الخادم
 
@@ -169,7 +169,7 @@ class _AdminSetupAPI:
 _ADMIN_SETUP_HTML = """
 <!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8">
 <body style="font-family:system-ui;background:#0f1419;color:#e7edf3;max-width:480px;margin:40px auto;padding:0 16px">
-  <h2>👋 مرحبًا بك في Transit Cadet</h2>
+  <h2>👋 مرحبًا بك في TRANSEXPERT</h2>
   <p style="color:#93a1b0">أنشئ حساب المدير الأوّل (admin) لبدء الاستخدام:</p>
   <input id="email" type="email" placeholder="البريد الإلكتروني"
     style="width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #2d3947;background:#222b35;color:#e7edf3">

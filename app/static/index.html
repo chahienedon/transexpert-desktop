@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transit Cadet — التعريفة الجمركية الذكية</title>
+<title>TRANSEXPERT — التعريفة الجمركية الذكية</title>
 <style>
   /* خطّ عربي احترافي (يُحمَّل محليًّا إن وُضع في static/fonts، وإلا يسقط على النظام) */
   @font-face{font-family:"TC Arabic";font-display:swap;font-weight:400 800;
@@ -179,12 +179,11 @@
   <div class="brand">
     <div class="logo">🛃</div>
     <div>
-      <div class="name">Transit Cadet</div>
+      <div class="name">TRANSEXPERT</div>
       <div class="sub">نظام التعريفة الجمركية الذكي</div>
     </div>
   </div>
   <span class="spacer"></span>
-  <span class="ver" id="ver"></span>
   <button class="iconbtn" id="themeBtn" title="تبديل السمة (فاتح/داكن)">🌓</button>
   <span class="acct" id="acct"></span>
 </header>
@@ -306,11 +305,7 @@ function showErr(box, e, retry){
   if(retry){ const b = box.querySelector('#retryBtn'); if(b) b.onclick = retry; }
 }
 
-/* --- معلومات + حساب | header info & account --- */
-jget('/api/info').then(i => {
-  $('#ver').textContent = '📚 ' + (i.active_edition || (i.db||'').split(/[\\/]/).pop() || '');
-}).catch(()=>{});
-
+/* --- حساب المستخدم | account --- */
 function showLoggedOut(box){
   box.innerHTML = '<button class="iconbtn" id="loginBtn">🔑 دخول</button>';
   $('#loginBtn').onclick = openLogin;
@@ -454,7 +449,6 @@ async function doImport(){
     if(!r.ok){ $('#impOut').style.color = 'var(--red)'; $('#impOut').textContent = d.detail || errMsg({status:r.status}); return; }
     $('#impOut').style.color = 'var(--green)';
     $('#impOut').innerHTML = `✅ استورد <b>${d.items}</b> صنفًا (${d.duties} رسمًا · ${d.skipped} مرفوض)${d.activated ? ' وفُعِّل' : ''}`;
-    jget('/api/info').then(i => { $('#ver').textContent = '📚 ' + (i.active_edition || ''); }).catch(()=>{});
   }catch(e){ $('#impOut').style.color = 'var(--red)'; $('#impOut').textContent = 'تعذّر الاتصال بالخادم'; }
 }
 $('#doImport').onclick = doImport;
@@ -517,7 +511,7 @@ async function showItem(id){
     const it = d.item;
     const desc = it.description_ar || it.description_fr || '—';
     let h = `<div class="print-head"><div class="agency">المكتب / الوكالة</div>
-      <div class="meta">بطاقة جمركية — Transit Cadet · ${new Date().toLocaleDateString('ar')}</div></div>`;
+      <div class="meta">بطاقة جمركية — TRANSEXPERT · ${new Date().toLocaleDateString('ar')}</div></div>`;
     h += `<div class="dossier-head"><div>
         <div class="code-big">${it.code}</div>
         <div class="kk">مفتاح التحقق: <b>${it.check_key||'—'}</b> · الوحدة: ${it.unit_qty||'—'}</div>

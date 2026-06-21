@@ -29,7 +29,7 @@ from .search import ItemIntelligence, TariffSearchEngine
 
 _docs = settings.docs_enabled()
 app = FastAPI(
-    title="Transit Cadet — التعريفة الجمركية الذكية",
+    title="TRANSEXPERT — التعريفة الجمركية الذكية",
     description="بحث جمركي بالاسم/الكود + ذكاء جمركي مدعوم بالمصدر",
     version=settings.APP_VERSION,
     docs_url="/docs" if _docs else None,
@@ -161,14 +161,14 @@ def root():
     index = STATIC_DIR / "index.html"
     if index.exists():
         return FileResponse(index)
-    return {"app": "Transit Cadet", "docs": "/docs"}
+    return {"app": "TRANSEXPERT", "docs": "/docs"}
 
 
 @app.get("/api/info")
 def info() -> dict:
     st = update_mod.local_status(DB_PATH)
     active = st.get("active") or {}
-    return {"app": "Transit Cadet", "app_version": settings.APP_VERSION,
+    return {"app": "TRANSEXPERT", "app_version": settings.APP_VERSION,
             "active_edition": active.get("code"), "edition_year": active.get("edition_year"),
             "db": str(DB_PATH), "docs": "/docs",
             "endpoints": ["/search", "/items/{id}", "/ask", "/versions"]}
