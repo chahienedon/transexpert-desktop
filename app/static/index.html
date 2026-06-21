@@ -151,6 +151,22 @@
   .modal .cancel:hover{background:var(--hover)}
   .loginerr{color:var(--red);font-size:13px;margin-top:10px;min-height:18px}
 
+  /* خطّ علويّ بالعلامة | brand accent line */
+  body::before{content:"";position:fixed;inset:0 0 auto 0;height:3px;z-index:40;
+    background:linear-gradient(90deg,var(--accent),var(--violet) 72%,transparent)}
+  .brand .logo svg{width:22px;height:22px;display:block}
+
+  /* تذييل الوكالة | agency footer (white-label) */
+  body{display:flex;flex-direction:column;min-height:100vh}
+  .wrap{flex:1 0 auto;width:100%}
+  .appfoot{flex:none;border-top:1px solid var(--line);background:var(--panel)}
+  .foot-inner{max-width:1200px;margin:0 auto;padding:13px 22px;display:flex;gap:16px;
+    align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:12.5px;color:var(--dim)}
+  .foot-agency b{color:var(--txt);font-weight:700;font-size:13px}
+  .foot-agency .ct{display:flex;gap:14px;flex-wrap:wrap;margin-top:3px}
+  .foot-agency .ct span{display:inline-flex;align-items:center;gap:5px}
+  .foot-brand{display:flex;align-items:center;gap:7px;font-weight:600;white-space:nowrap}
+
   /* أشرطة التمرير | scrollbars */
   *::-webkit-scrollbar{width:10px;height:10px}
   *::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
@@ -161,7 +177,7 @@
   @media print{
     :root{--bg:#fff;--panel:#fff;--panel2:#fff;--txt:#000;--dim:#333;--line:#bbb;--accent:#000;--green:#000}
     body{background:#fff;color:#000}
-    header,.searchpanel,.searchbar,.hint,.warn,.results,.overlay,#printBtn,.no-print{display:none !important}
+    header,.searchpanel,.searchbar,.hint,.warn,.results,.overlay,.appfoot,#printBtn,.no-print{display:none !important}
     .wrap{max-width:none;padding:0}
     .layout{display:block}
     .dossier{border:0;padding:0;box-shadow:none}
@@ -177,7 +193,12 @@
 <body>
 <header>
   <div class="brand">
-    <div class="logo">🛃</div>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l7 3v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/>
+        <path d="M9 12l2 2 4-4"/>
+      </svg>
+    </div>
     <div>
       <div class="name">TRANSEXPERT</div>
       <div class="sub">نظام التعريفة الجمركية الذكي</div>
@@ -207,6 +228,16 @@
     <div class="dossier" id="dossier"><div class="empty">اختر صنفًا لعرض بطاقته الجمركية الكاملة</div></div>
   </div>
 </div>
+
+<footer class="appfoot" id="appfoot" style="display:none">
+  <div class="foot-inner">
+    <div class="foot-agency">
+      <b id="footName">—</b>
+      <span class="ct kk" id="footContact"></span>
+    </div>
+    <div class="foot-brand">🛡️ TRANSEXPERT <span class="kk">· نظام التعريفة الجمركية الذكي</span></div>
+  </div>
+</footer>
 
 <!-- نافذة تسجيل الدخول -->
 <div class="overlay" id="loginOverlay">
@@ -240,6 +271,19 @@
     <input type="number" id="setEur" min="0" step="0.01" placeholder="مثال: 150">
     <div class="loginerr" id="setMsg" style="color:var(--green)"></div>
     <div style="margin-top:8px"><button id="saveSettings">حفظ الإعدادات</button></div>
+
+    <h3 style="margin-top:20px">معلومات الوكالة والاتصال</h3>
+    <div class="kk">تظهر في تذييل الصفحة وترويسة الطباعة (هويّة بيضاء).</div>
+    <label for="agName">اسم الوكالة</label>
+    <input id="agName" type="text" placeholder="مثال: مكتب وهران للعبور">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+      <input id="agPhone" type="text" placeholder="الهاتف">
+      <input id="agEmail" type="email" placeholder="البريد الإلكتروني">
+    </div>
+    <input id="agAddr" type="text" placeholder="العنوان" style="margin-top:6px;width:100%">
+    <input id="agWeb" type="text" placeholder="الموقع الإلكتروني" style="margin-top:6px;width:100%">
+    <div class="loginerr" id="agMsg" style="color:var(--green)"></div>
+    <div style="margin-top:8px"><button id="saveAgency">حفظ معلومات الوكالة</button></div>
 
     <h3 style="margin-top:20px">المستخدمون</h3>
     <div id="usersList" class="kk">…</div>
@@ -277,6 +321,7 @@
 <script>
 const $ = s => document.querySelector(s);
 const TOKEN_KEY = 'tc_token', THEME_KEY = 'tc_theme';
+let AGENCY = null;   // معلومات الوكالة المحمّلة (للتذييل والطباعة) | loaded agency info
 
 /* --- سمة | theme --- */
 (function(){ const t = localStorage.getItem(THEME_KEY); if(t) document.documentElement.dataset.theme = t; })();
@@ -311,6 +356,7 @@ function showLoggedOut(box){
   $('#loginBtn').onclick = openLogin;
   $('#results').innerHTML = '<div class="empty">🔒 سجّل الدخول للبدء بالبحث والحساب</div>';
   $('#updBanner').style.display = 'none';
+  $('#appfoot').style.display = 'none';
 }
 async function refreshAccount(){
   const box = $('#acct');
@@ -326,6 +372,7 @@ async function refreshAccount(){
       if($('#results').textContent.includes('سجّل الدخول'))
         $('#results').innerHTML = '<div class="empty">اكتب اسم منتج وابدأ البحث</div>';
       refreshNotice();
+      refreshAgency();
     } else { localStorage.removeItem(TOKEN_KEY); showLoggedOut(box); }
   }catch(_){ localStorage.removeItem(TOKEN_KEY); showLoggedOut(box); }
 }
@@ -349,9 +396,9 @@ $('#password').addEventListener('keydown', e => { if(e.key==='Enter') $('#loginS
 /* --- لوحة الإدارة | admin panel (settings + updates) --- */
 async function openAdmin(){
   $('#setMsg').textContent = ''; $('#updOut').innerHTML = '';
-  $('#usrMsg').textContent = ''; $('#impOut').textContent = '';
+  $('#usrMsg').textContent = ''; $('#impOut').textContent = ''; $('#agMsg').textContent = '';
   $('#adminOverlay').classList.add('show');
-  loadUsers();
+  loadUsers(); loadAgencyForm();
   try{
     const s = await jget('/admin/settings');
     $('#setProvider').textContent = s.provider || '—';
@@ -465,6 +512,42 @@ async function refreshNotice(){
   }catch(_){ $('#updBanner').style.display = 'none'; }
 }
 
+/* --- معلومات الوكالة | agency contact (footer + print + admin form) --- */
+async function refreshAgency(){
+  if(!token()){ $('#appfoot').style.display = 'none'; return; }
+  try{
+    AGENCY = (await jget('/agency')).agency || null;
+    if(!AGENCY){ $('#appfoot').style.display = 'none'; return; }
+    $('#footName').textContent = AGENCY.name || '';
+    const parts = [];
+    if(AGENCY.phone) parts.push('📞 ' + AGENCY.phone);
+    if(AGENCY.email) parts.push('✉️ ' + AGENCY.email);
+    if(AGENCY.address) parts.push('📍 ' + AGENCY.address);
+    if(AGENCY.website) parts.push('🌐 ' + AGENCY.website);
+    $('#footContact').innerHTML = parts.map(p => '<span>' + p + '</span>').join('');
+    $('#appfoot').style.display = 'block';
+  }catch(_){ $('#appfoot').style.display = 'none'; }
+}
+async function loadAgencyForm(){
+  try{
+    const a = (await jget('/agency')).agency || {};
+    $('#agName').value = a.name || ''; $('#agPhone').value = a.phone || '';
+    $('#agEmail').value = a.email || ''; $('#agAddr').value = a.address || '';
+    $('#agWeb').value = a.website || '';
+  }catch(_){}
+}
+$('#saveAgency').onclick = async () => {
+  const body = { name: $('#agName').value.trim(), phone: $('#agPhone').value.trim(),
+    email: $('#agEmail').value.trim(), address: $('#agAddr').value.trim(), website: $('#agWeb').value.trim() };
+  if(!body.name){ $('#agMsg').style.color = 'var(--red)'; $('#agMsg').textContent = 'اسم الوكالة مطلوب'; return; }
+  $('#agMsg').style.color = 'var(--dim)'; $('#agMsg').textContent = '…';
+  try{
+    await api('/admin/agency', {method:'PATCH', body: JSON.stringify(body)});
+    $('#agMsg').style.color = 'var(--green)'; $('#agMsg').textContent = '✅ حُفظت معلومات الوكالة';
+    refreshAgency();
+  }catch(e){ $('#agMsg').style.color = 'var(--red)'; $('#agMsg').textContent = errMsg(e); }
+};
+
 refreshAccount();
 
 /* --- نتيجة قابلة للوحة المفاتيح | accessible result row --- */
@@ -510,8 +593,10 @@ async function showItem(id){
     const d = await jget('/items/' + id);
     const it = d.item;
     const desc = it.description_ar || it.description_fr || '—';
-    let h = `<div class="print-head"><div class="agency">المكتب / الوكالة</div>
-      <div class="meta">بطاقة جمركية — TRANSEXPERT · ${new Date().toLocaleDateString('ar')}</div></div>`;
+    const _ag = AGENCY || {};
+    const _agc = [_ag.phone, _ag.email, _ag.address, _ag.website].filter(Boolean).join(' · ');
+    let h = `<div class="print-head"><div class="agency">${_ag.name || 'المكتب / الوكالة'}</div>
+      <div class="meta">${_agc ? _agc + ' — ' : ''}بطاقة جمركية TRANSEXPERT · ${new Date().toLocaleDateString('ar')}</div></div>`;
     h += `<div class="dossier-head"><div>
         <div class="code-big">${it.code}</div>
         <div class="kk">مفتاح التحقق: <b>${it.check_key||'—'}</b> · الوحدة: ${it.unit_qty||'—'}</div>

@@ -362,6 +362,45 @@ def update_settings(body: SettingsIn, user=Depends(require("admin"))) -> dict:
     return result
 
 
+# --- معلومات الوكالة والاتصال | agency (contact) info -------------------------
+
+class AgencyIn(BaseModel):
+    name: str | None = None
+    nif: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    address: str | None = None
+    website: str | None = None
+
+
+@app.get("/agency")
+def agency_info(user=Depends(require("viewer"))) -> dict:
+    """معلومات وكالة المستخدم (للعرض/الطباعة) | the caller's agency info (any user)."""
+    conn = get_conn()
+    try:
+        return {"agency": declarations.get_agency(conn, _agency(user))}
+    finally:
+        conn.close()
+
+
+@app.patch("/admin/agency")
+def update_agency_ep(body: AgencyIn, user=Depends(require("admin"))) -> dict:
+    """تعديل معلومات الوكالة والاتصال (المدير فقط) | edit agency contact info (admin)."""
+    conn = get_conn()
+    try:
+        try:
+            ag = declarations.update_agency(
+                conn, _agency(user), name=body.name, nif=body.nif, phone=body.phone,
+                email=body.email, address=body.address, website=body.website)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        audit(conn, "update_agency", actor_id=user.get("id"),
+              entity_table="agency", entity_id=_agency(user))
+        return {"agency": ag}
+    finally:
+        conn.close()
+
+
 # --- إدارة الحسابات | account management (admin only) -------------------------
 
 class UserCreate(BaseModel):

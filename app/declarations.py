@@ -36,6 +36,10 @@ def ensure_tables(conn) -> None:
             id         INTEGER PRIMARY KEY AUTOINCREMENT,
             name       TEXT NOT NULL,
             nif        TEXT,
+            phone      TEXT,
+            email      TEXT,
+            address    TEXT,
+            website    TEXT,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         );
         CREATE TABLE IF NOT EXISTS client (
@@ -90,7 +94,45 @@ def ensure_tables(conn) -> None:
         INSERT OR IGNORE INTO agency (id, name) VALUES (1, 'الوكالة الافتراضية');
         """
     )
+    # ترقية دفاعية لقاعدة وكالة قديمة بلا أعمدة الاتصال | defensive upgrade
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(agency)").fetchall()}
+    for c in ("phone", "email", "address", "website"):
+        if c not in cols:
+            conn.execute(f"ALTER TABLE agency ADD COLUMN {c} TEXT")
     conn.commit()
+
+
+# --- معلومات الوكالة/الاتصال | agency (contact) info -------------------------
+
+_AGENCY_COLS = "id,name,nif,phone,email,address,website"
+
+
+def get_agency(conn, agency_id: int = DEFAULT_AGENCY_ID) -> dict | None:
+    """معلومات الوكالة (الاسم + الاتصال) للعرض/الطباعة."""
+    ensure_tables(conn)
+    return _row(conn, f"SELECT {_AGENCY_COLS} FROM agency WHERE id=?", (agency_id,))
+
+
+def update_agency(conn, agency_id: int, *, name: str | None = None, nif: str | None = None,
+                  phone: str | None = None, email: str | None = None,
+                  address: str | None = None, website: str | None = None) -> dict | None:
+    """تعديل معلومات الوكالة (للمدير). الحقول None تُترك دون تغيير."""
+    ensure_tables(conn)
+    if not _row(conn, "SELECT id FROM agency WHERE id=?", (agency_id,)):
+        return None
+    fields = {"name": name, "nif": nif, "phone": phone, "email": email,
+              "address": address, "website": website}
+    sets, vals = [], []
+    for col, val in fields.items():
+        if val is not None:
+            sets.append(f"{col}=?")
+            vals.append(val)
+    if sets:
+        if "name=?" in sets and not (name or "").strip():
+            raise ValueError("اسم الوكالة لا يمكن أن يكون فارغًا | agency name required")
+        conn.execute(f"UPDATE agency SET {','.join(sets)} WHERE id=?", (*vals, agency_id))
+        conn.commit()
+    return get_agency(conn, agency_id)
 
 
 def _row(conn, sql, params=()) -> dict | None:
