@@ -1,0 +1,7 @@
+hs_code,origin,agreement,measure_type,rate_percent,proof,valid_from,valid_to,legal_base,source_page,notes
+# املأ صفوفك تحت. الاكواد بلا نقاط (مثل 1509101000). استعمل --find لايجاد الكود الحقيقي. احذف # لتفعيل السطر.
+# النسبة من التعريفة الرسمية فقط (0 للتفضيل الصفري). exclusion/mfn: اترك rate_percent فارغا.
+#1509101000,EU,EU_ASSOC,tariff_preference,0,EUR1,2024-01-01,,Accord association UE-DZ,940,مثال: زيت زيتون × الاتحاد الاوروبي — 0% بشهادة EUR.1
+#8703230000,EU,EU_ASSOC,exclusion_negative_list,,,2024-01-01,,Liste negative,942,مثال: سيارة × الاتحاد الاوروبي — مستثنى (بلا نسبة)
+#1001190000,ARAB_LEAGUE,GAFTA,tariff_preference,0,GAFTA_COO,2024-01-01,,اتفاقية التجارة الحرة العربية,945,مثال: قمح × الدول العربية — 0% بشهادة GAFTA
+#3004900000,EU,EU_ASSOC,tariff_preference,0,EUR_MED,2024-01-01,,Cumul PEM,941,مثال: ادوية × الاتحاد الاوروبي — 0% بشهادة EUR-MED

@@ -1,0 +1,3 @@
+# TRANSEXPERT Cloud — متطلبات الخادم | server deps (كل شيء آخر من المكتبة القياسية)
+fastapi>=0.110
+uvicorn>=0.29

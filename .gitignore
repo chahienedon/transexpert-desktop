@@ -44,3 +44,16 @@ uploads/
 .mypy_cache/
 .idea/
 .vscode/
+
+# ---- Added for GitHub publication ----
+# Nested duplicate copy of this project (has its own .git)
+transit-cadet/
+
+# SQLite WAL / SHM side files
+*.sqlite3-shm
+*.sqlite3-wal
+*?mode=*
+
+# Build logs
+*.log
+*.zip

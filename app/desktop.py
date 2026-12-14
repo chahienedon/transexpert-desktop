@@ -22,8 +22,58 @@ from pathlib import Path
 
 import uvicorn
 
+# --- ضمان إيجاد قاعدة التعريفة في النسخة المُجمَّدة | locate bundled tariff DB ---
+# يجب أن يُضبط TARIFF_DB قبل استيراد app.config (الذي يحسب مسار القاعدة عند التحميل).
+import os as _os
+import sys as _sys
+
+
+def _seed_tariff_db_env() -> None:
+    """يضبط متغيّر البيئة TARIFF_DB إلى قاعدة التعريفة المحزومة (إن لم يُضبط).
+
+    تحت PyInstaller قد لا يجد config قاعدة التعريفة عبر __file__، فنحدّد مسارها
+    صراحةً من موارد الحزمة، باحثين في كلّ المواقع المحتملة حسب نسخة PyInstaller.
+    """
+    if not getattr(_sys, "frozen", False) or _os.getenv("TARIFF_DB"):
+        return
+    name = "tariff_dz_2024.sqlite3"
+    exedir = Path(_sys.executable).resolve().parent
+    mei = getattr(_sys, "_MEIPASS", None)
+    cands = []
+    if mei:
+        cands += [Path(mei) / name, Path(mei) / "db" / name]
+    cands += [exedir / name, exedir / "_internal" / name,
+              exedir / "_internal" / "db" / name]
+    # احتياط أخير: قاعدة العرض التجريبية إن غابت الحقيقية
+    demo = "tariff_demo.sqlite3"
+    if mei:
+        cands += [Path(mei) / demo]
+    cands += [exedir / demo, exedir / "_internal" / demo]
+    for c in cands:
+        if c.exists():
+            _os.environ["TARIFF_DB"] = str(c)
+            return
+
+
+_seed_tariff_db_env()
+
 from app import auth, declarations
+from app import paths
 from app.config import settings
+# استيراد صريح لكائن التطبيق: يضمن أن PyInstaller يحزم app.main وكلّ تبعياتها،
+# ونمرّره مباشرةً إلى uvicorn بدل سلسلة "app.main:app" (التي تفشل في الحزمة المُجمَّدة).
+from app.main import app as fastapi_app
+
+
+def _log(msg: str) -> None:
+    """سجلّ تشخيصيّ بسيط | best-effort diagnostic log to user data dir."""
+    try:
+        logdir = paths.user_data_dir() / "logs"
+        logdir.mkdir(parents=True, exist_ok=True)
+        with open(logdir / "desktop.log", "a", encoding="utf-8") as f:
+            f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n")
+    except Exception:
+        pass
 
 
 # --- إحضار الخادم | server bring-up ------------------------------------------
@@ -37,16 +87,19 @@ def free_port() -> int:
     return port
 
 
-def wait_ready(base: str, timeout: float = 30.0) -> bool:
+def wait_ready(base: str, timeout: float = 60.0) -> bool:
     """يستفتي /api/info حتى الجاهزيّة | poll the health endpoint until ready."""
     deadline = time.time() + timeout
+    last_err = ""
     while time.time() < deadline:
         try:
             with urllib.request.urlopen(base + "/api/info", timeout=1) as r:
                 if r.status == 200:
                     return True
-        except Exception:
+        except Exception as e:  # noqa: BLE001
+            last_err = repr(e)
             time.sleep(0.25)
+    _log(f"wait_ready timeout for {base}; last error: {last_err}")
     return False
 
 
@@ -54,10 +107,17 @@ class Server:
     """uvicorn في خيطٍ خلفيّ مع إغلاقٍ رشيق | embedded uvicorn in a daemon thread."""
 
     def __init__(self, port: int):
-        cfg = uvicorn.Config("app.main:app", host="127.0.0.1", port=port,
+        cfg = uvicorn.Config(fastapi_app, host="127.0.0.1", port=port,
                              log_level="warning", access_log=False)
         self.server = uvicorn.Server(cfg)
-        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread = threading.Thread(target=self._run, daemon=True)
+
+    def _run(self) -> None:
+        try:
+            self.server.run()
+        except BaseException:  # noqa: BLE001 - نريد تسجيل أيّ فشل في الخيط
+            import traceback
+            _log("server thread crashed:\n" + traceback.format_exc())
 
     def start(self) -> None:
         self.thread.start()
@@ -161,9 +221,9 @@ class _AdminSetupAPI:
         if not email or "@" not in email or len(password or "") < 8:
             return {"ok": False, "error": "أدخل بريدًا صالحًا وكلمة سرّ ≥ 8 محارف"}
         create_first_admin(email.strip(), password)
-        if self.window:
-            self.window.load_url(self.base)
-        return {"ok": True}
+        # لا نستدعي load_url من خيط الجسر (يُجمِّد WebView2)؛ نُعيد الرابط ليتنقّل
+        # العميل بنفسه في JS | client-side redirect avoids cross-thread deadlock.
+        return {"ok": True, "url": self.base}
 
 
 _ADMIN_SETUP_HTML = """
@@ -181,7 +241,8 @@ _ADMIN_SETUP_HTML = """
     async function go(){
       const r = await window.pywebview.api.create_admin(
         document.getElementById('email').value, document.getElementById('pw').value);
-      if(!r.ok) document.getElementById('err').textContent = r.error;
+      if(r.ok){ window.location.href = r.url; }
+      else { document.getElementById('err').textContent = r.error; }
     }
   </script>
 </body></html>

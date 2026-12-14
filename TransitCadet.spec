@@ -13,6 +13,7 @@ block_cipher = None
 hiddenimports = (
     collect_submodules("uvicorn")          # العمّال/الحلقات/البروتوكولات تُحمَّل ديناميكيًّا
     + collect_submodules("anyio")
+    + collect_submodules("app")             # app.main يُحمَّل بالاسم في uvicorn → احزم كلّ الحزمة
     + ["pdfplumber", "pdfminer.six", "rapidfuzz", "httpx", "cryptography",
        "uvicorn.logging", "uvicorn.loops.auto",
        "uvicorn.protocols.http.auto", "uvicorn.protocols.websockets.auto",
@@ -26,6 +27,8 @@ _maybe = [
     ("app/keys/vendor_public.pem", "app/keys"),         # مفتاح التحقّق من التحديثات (العامّ فقط)
     (".env.example", "."),                              # قالب bootstrap لأوّل تشغيل
     ("seed/transit-cadet-update-DZ-2024.tcu", "seed"),  # بذرة التعريفة الموقّعة (build.ps1 ينشئها)
+    ("tariff_dz_2024.sqlite3", "."),                    # قاعدة التعريفة الحقيقية (تعمل دون اتّصال)
+    ("tariff_demo.sqlite3", "."),                       # قاعدة العرض التجريبية (احتياط)
 ]
 datas = [(src, dst) for src, dst in _maybe if os.path.exists(src)]
 datas += collect_data_files("pdfplumber")

@@ -1,0 +1,30 @@
+# استبعاد ما لا يلزم من صورة Docker | keep the image lean & secret-free
+.git
+.gitignore
+.vscode
+.claude
+.build-venv
+.venv
+build
+dist
+Output
+installer
+docs
+scripts
+seed
+__pycache__
+**/__pycache__
+*.pyc
+*.spec
+*.log
+# قواعد بيانات محلية (تُنشأ في الـ volume على الخادم) | local DBs (created in the volume)
+agency.sqlite3
+ag.db
+tariff_demo.sqlite3
+uploads
+# مفاتيح ومحلّيات | keys & local envs (never bake into image)
+keys
+.env
+.env.example
+Lancer_Transit_Cadet.bat
+prototype.py

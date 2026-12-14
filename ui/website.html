@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRANSEXPERT CHN — منصّة التعريفة الجمركية واللوجستيك الذكية</title>
+<meta name="description" content="ذكاء التعريفة الجمركية الجزائرية + توافق ALCES + تتبّع الشحنات — منصّة واحدة لوكالات العبور. كل رقم بمصدره الرسمي.">
+<style>
+:root{
+ --bg:#0b1622;--bg2:#0f1f30;--surface:#ffffff;--ink:#0f1e2e;--muted:#5c6b7c;--faint:#8a99a8;
+ --line:#e5ebf2;--brand:#0e8a6e;--brand2:#0a5c4b;--brand-ink:#0a6a55;--brand-soft:#dcf3ed;
+ --accent:#e6960a;--accent-soft:#fdf0d6;--info:#2f6fed;--info-soft:#e2ecff;--danger:#d6454f;
+ --r:16px;--r-lg:24px;--sh:0 10px 40px rgba(16,30,46,.12);--sh-lg:0 30px 70px rgba(11,22,34,.25);
+ --font:"IBM Plex Sans Arabic","Cairo","Segoe UI",system-ui,-apple-system,"Noto Sans Arabic",Tahoma,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);color:var(--ink);background:#f5f8fb;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:13px 22px;border-radius:12px;font-weight:800;font-size:15px;border:none;cursor:pointer;transition:.16s;white-space:nowrap}
+.btn-primary{background:var(--brand);color:#fff;box-shadow:0 6px 20px rgba(14,138,110,.35)}
+.btn-primary:hover{background:var(--brand-ink);transform:translateY(-2px)}
+.btn-ghost{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)}
+.btn-ghost:hover{background:rgba(255,255,255,.2)}
+.btn-line{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.btn-line:hover{border-color:var(--brand);color:var(--brand-ink)}
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* nav */
+header{position:sticky;top:0;z-index:50;background:rgba(11,22,34,.82);backdrop-filter:blur(12px);border-bottom:1px solid rgba(255,255,255,.08)}
+nav{display:flex;align-items:center;gap:20px;height:66px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:900;font-size:18px;color:#fff}
+.brand .mark{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,var(--brand),var(--brand2));font-size:20px}
+.brand small{font-weight:600;color:#7c93a8;font-size:12px}
+.nav-links{display:flex;gap:26px;margin-inline-start:24px}
+.nav-links a{color:#c3d0dd;font-weight:600;font-size:14.5px;transition:.15s}
+.nav-links a:hover{color:#fff}
+nav .sp{flex:1}
+.nav-cta{display:flex;gap:10px;align-items:center}
+.burger{display:none;background:none;border:none;color:#fff;cursor:pointer}
+/* hero */
+.hero{background:radial-gradient(1200px 600px at 85% -10%,rgba(14,138,110,.45),transparent 55%),radial-gradient(1000px 700px at 0% 120%,rgba(47,111,237,.28),transparent 55%),linear-gradient(160deg,#0b1622,#0f2a3d);color:#fff;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;opacity:.06;background-image:radial-gradient(circle at 1px 1px,#fff 1px,transparent 0);background-size:28px 28px}
+.hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:70px 22px 90px}
+@media(max-width:900px){.hero .wrap{grid-template-columns:1fr;padding:48px 22px 60px}}
+.badge-row{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:20px}
+.chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);padding:6px 13px;border-radius:999px;font-size:12.5px;font-weight:700;color:#dbe6f0}
+.hero h1{font-size:44px;line-height:1.22;font-weight:900;letter-spacing:-.5px}
+@media(max-width:900px){.hero h1{font-size:32px}}
+.hero h1 .g{background:linear-gradient(120deg,#22b892,#5fd3b6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.sub{font-size:18px;color:#c3d0dd;margin:18px 0 26px;max-width:46ch}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero .trust{margin-top:22px;color:#8ea3b6;font-size:13.5px;display:flex;gap:16px;flex-wrap:wrap}
+.hero .trust b{color:#cfe0d9}
+/* hero card mock */
+.mock{background:#fff;border-radius:var(--r-lg);box-shadow:var(--sh-lg);overflow:hidden;color:var(--ink);transform:rotate(-1deg)}
+.mock .bar{background:#0d2438;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.mock .dot{width:9px;height:9px;border-radius:50%}
+.mock .body{padding:18px}
+.mock .code{font-weight:900;font-size:20px;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.mock .row{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:11px;margin-top:9px;font-size:13.5px}
+.mock .src{font-size:11px;font-weight:800;color:var(--info);background:var(--info-soft);padding:3px 9px;border-radius:999px}
+.mock .kv b{color:var(--brand-ink)}
+.pill-key{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 8px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-weight:900;font-size:13px}
+/* trustbar */
+.trustbar{background:#0d2438;color:#9db2c5;padding:16px 0}
+.trustbar .wrap{display:flex;gap:26px;justify-content:center;flex-wrap:wrap;font-size:13.5px;font-weight:700}
+.trustbar span{display:flex;align-items:center;gap:7px}
+.trustbar svg{color:var(--brand)}
+/* sections */
+section.pad{padding:78px 0}
+.eyebrow{color:var(--brand-ink);font-weight:900;font-size:13px;letter-spacing:.5px;text-transform:uppercase}
+.h2{font-size:34px;font-weight:900;letter-spacing:-.5px;margin:8px 0 12px}
+@media(max-width:900px){.h2{font-size:26px}}
+.lead{color:var(--muted);font-size:17px;max-width:60ch}
+.center{text-align:center;margin:0 auto}
+.grid{display:grid;gap:20px}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+@media(max-width:960px){.g3,.g4{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:620px){.g3,.g4,.g2{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:24px;box-shadow:var(--sh)}
+.feat .ic{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-ink);margin-bottom:14px}
+.feat h3{font-size:18px;font-weight:800;margin-bottom:6px}
+.feat p{color:var(--muted);font-size:14.5px}
+.tag-new{font-size:10.5px;font-weight:900;color:var(--accent);background:var(--accent-soft);padding:2px 8px;border-radius:999px;margin-inline-start:6px;vertical-align:middle}
+/* alces band */
+.band{background:linear-gradient(135deg,#0e8a6e,#0a5c4b);color:#fff;border-radius:var(--r-lg);padding:44px;position:relative;overflow:hidden}
+.band::after{content:"";position:absolute;inset:0;opacity:.09;background-image:radial-gradient(circle at 1px 1px,#fff 1px,transparent 0);background-size:24px 24px}
+.band>*{position:relative;z-index:1}
+.band h2{font-size:30px;font-weight:900}
+.band .steps{display:flex;gap:14px;flex-wrap:wrap;margin-top:22px}
+.band .step{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:16px 18px;flex:1;min-width:200px}
+.band .step b{display:block;font-size:15px;margin-bottom:4px}
+.band .step span{color:#d7efe8;font-size:13.5px}
+/* how */
+.steps3{counter-reset:s}
+.steps3 .card{position:relative;padding-top:30px}
+.steps3 .n{position:absolute;top:-18px;inset-inline-start:22px;width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;display:grid;place-items:center;font-weight:900;box-shadow:var(--sh)}
+/* pricing */
+.price{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:26px;box-shadow:var(--sh);display:flex;flex-direction:column}
+.price.pop{border:2px solid var(--brand);transform:translateY(-6px)}
+.price .name{font-weight:900;font-size:19px}
+.price .amt{display:flex;align-items:baseline;gap:6px;margin:10px 0 4px}
+.price .amt b{font-size:34px;font-weight:900}
+.price .amt span{color:var(--muted);font-size:14px}
+.price ul{list-style:none;margin:16px 0;flex:1}
+.price li{display:flex;gap:9px;align-items:flex-start;font-size:14px;color:var(--muted);margin-bottom:9px}
+.price li svg{color:var(--brand);flex-shrink:0;margin-top:2px}
+.badge-pop{align-self:flex-start;background:var(--brand-soft);color:var(--brand-ink);font-weight:900;font-size:11.5px;padding:4px 11px;border-radius:999px;margin-bottom:8px}
+/* cta band */
+.ctaband{background:linear-gradient(160deg,#0b1622,#0f2a3d);color:#fff;border-radius:var(--r-lg);padding:52px;text-align:center;position:relative;overflow:hidden}
+.ctaband::after{content:"";position:absolute;inset:0;opacity:.06;background-image:radial-gradient(circle at 1px 1px,#fff 1px,transparent 0);background-size:26px 26px}
+.ctaband>*{position:relative;z-index:1}
+.ctaband h2{font-size:32px;font-weight:900}
+/* footer */
+footer{background:#0b1622;color:#9db2c5;padding:50px 0 26px;margin-top:40px}
+footer .cols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:26px}
+@media(max-width:760px){footer .cols{grid-template-columns:1fr 1fr}}
+footer h4{color:#fff;font-size:14px;margin-bottom:12px}
+footer a{display:block;color:#9db2c5;font-size:13.5px;margin-bottom:8px}
+footer a:hover{color:#fff}
+footer .bottom{border-top:1px solid rgba(255,255,255,.08);margin-top:30px;padding-top:18px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:12.5px;color:#68809a}
+.toast{position:fixed;bottom:22px;inset-inline-start:22px;background:#0d2438;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:var(--sh-lg);font-weight:700;font-size:14px;z-index:80;opacity:0;transform:translateY(10px);transition:.25s}
+.toast.show{opacity:1;transform:none}
+@media(max-width:760px){.nav-links{display:none}.burger{display:block}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap"><nav>
+    <a class="brand" href="#top"><span class="mark">🛃</span> TRANSEXPERT <small>CHN</small></a>
+    <div class="nav-links">
+      <a href="#features">الميزات</a><a href="#alces">توافق ALCES</a><a href="#how">كيف يعمل</a><a href="#pricing">الأسعار</a>
+    </div>
+    <div class="sp"></div>
+    <div class="nav-cta">
+      <a class="btn btn-ghost" href="#" onclick="toast('نموذج عرض — تسجيل الدخول');return false">دخول</a>
+      <a class="btn btn-primary" href="#pricing">ابدأ مجانًا</a>
+    </div>
+    <button class="burger" onclick="document.querySelector('.nav-links').style.display= (getComputedStyle(document.querySelector('.nav-links')).display==='none'?'flex':'none')">☰</button>
+  </nav></div>
+</header>
+
+<a id="top"></a>
+<!-- HERO -->
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <div class="badge-row">
+        <span class="chip">✦ متوافق مع ALCES</span><span class="chip">✦ كل رقم بمصدره</span>
+        <span class="chip">✦ تتبّع شحنات حيّ</span><span class="chip">✦ يعمل بلا إنترنت</span>
+      </div>
+      <h1>التعريفة الجمركية <span class="g">الذكية</span><br>واللوجستيك — في منصّة واحدة.</h1>
+      <p class="sub">صنّف بضاعتك، احسب رسومك بشفافية، حضّر تصريح ALCES، وتتبّع شحناتك حيًّا —
+      وكل معلومة مقرونة بصفحتها الرسمية. لوكالات العبور والاستيراد في الجزائر.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#pricing"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 5l7 7-7 7"/></svg> ابدأ مجانًا — 14 يومًا</a>
+        <a class="btn btn-ghost" href="#demo" onclick="toast('نموذج عرض — طلب عرض توضيحي')"><svg class="i" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg> اطلب عرضًا</a>
+      </div>
+      <div class="trust"><span>✅ <b>+17,000</b> بند تعريفي</span><span>✅ توافق <b>ALCES / D10</b></span><span>✅ خيار <b>on-prem</b></span><span>✅ امتثال <b>18-07</b></span></div>
+    </div>
+    <div class="mock">
+      <div class="bar"><span class="dot" style="background:#f06a6a"></span><span class="dot" style="background:#f4bf50"></span><span class="dot" style="background:#34d399"></span><span style="margin-inline-start:8px">البطاقة الجمركية</span></div>
+      <div class="body">
+        <div style="display:flex;align-items:center;gap:10px"><span class="code">1509.20.10.00</span><span class="pill-key">5</span></div>
+        <div style="color:var(--muted);font-size:13px;margin-top:2px">زيت زيتون — للصناعة الغذائية</div>
+        <div class="row kv"><span>DD — الحق الجمركي</span><span><b>30%</b> <span class="src">📄 ص.312</span></span></div>
+        <div class="row kv"><span>TVA</span><span><b>9%</b> <span class="src">📄 ص.313</span></span></div>
+        <div class="row kv"><span>تفضيل الاتحاد الأوروبي</span><span><b style="color:var(--brand-ink)">0%</b> <span class="src">EUR.1</span></span></div>
+        <div class="row" style="background:#0d2438;color:#fff;border:none"><span>التكلفة الجمركية النهائية</span><b style="font-size:16px">142 700 دج</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="trustbar"><div class="wrap">
+  <span><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> عُهدة المصدر</span>
+  <span><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> حاسبة حتمية شفّافة</span>
+  <span><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> جسر ALCES (D10)</span>
+  <span><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> ذكاء محلّي (Ollama)</span>
+  <span><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> 2FA + تدقيق</span>
+</div></div>
+
+<!-- FEATURES -->
+<section class="pad" id="features"><div class="wrap">
+  <div class="center" style="max-width:640px">
+    <div class="eyebrow">كل ما يحتاجه المخلّص</div>
+    <div class="h2">منصّة واحدة من التصنيف إلى التسليم</div>
+    <p class="lead center">ذكاء جمركي عميق + توافق مع النظام الرسمي + لوجستيك حيّ — بلا أدوات متفرّقة.</p>
+  </div>
+  <div class="grid g3" style="margin-top:40px">
+    <div class="card feat"><div class="ic">🔎</div><h3>بحث ذكي بالمصدر</h3><p>بالاسم أو الكود → البطاقة الكاملة: رسوم، تفضيلات، منشأ، قيود، ملاحظات — كل رقم بصفحته الرسمية.</p></div>
+    <div class="card feat"><div class="ic">🧮</div><h3>حاسبة cascade شفّافة</h3><p>من CIF إلى التكلفة النهائية، كل رسم بوعائه وترتيب احتسابه — لا يخترع النظام رقمًا.</p></div>
+    <div class="card feat"><div class="ic">📋</div><h3>جسر ALCES<span class="tag-new">جديد</span></h3><p>تحضير تصريح D10، تحقّق الهويات (NIF-20/RC/NAE)، فحص ما قبل ALCES، وأسعار الصرف الرسمية.</p></div>
+    <div class="card feat"><div class="ic">🚢</div><h3>تتبّع الشحنات الحيّ<span class="tag-new">جديد</span></h3><p>شحنات وحاويات ومراحل ميناء + تتبّع السفن مباشرةً (IMO/MMSI) على خريطة حيّة.</p></div>
+    <div class="card feat"><div class="ic">📄</div><h3>تصاريح وعملاء وعروض</h3><p>سير عمل كامل: عملاء، تصاريح، عروض أسعار بأتعاب الوكالة، وكشوف حساب — بتصدير Excel بترويستك.</p></div>
+    <div class="card feat"><div class="ic">🤖</div><h3>ذكاء محلّي (on-prem)</h3><p>تصنيف وسؤال‑جواب عبر Ollama محلّيًا — بياناتك لا تغادر جهازك (امتثال 18-07).</p></div>
+    <div class="card feat"><div class="ic">🛡️</div><h3>أمان إنتاجيّ</h3><p>مصادقة ثنائية 2FA، قفل بعد المحاولات، تدقيق مقاوم للتلاعب، وعزل تامّ بين الوكالات.</p></div>
+    <div class="card feat"><div class="ic">🔄</div><h3>تحديث سنويّ موقّع</h3><p>تعريفة قانون المالية الجديدة بحزمة موقّعة (Ed25519) + عرض ما تغيّر بين الطبعات.</p></div>
+    <div class="card feat"><div class="ic">📊</div><h3>لوحة معلومات وتحاليل</h3><p>بطاقات ورسوم بيانية لنشاط وكالتك: تصاريح، عملاء، عمليات بحث، اتجاهات.</p></div>
+  </div>
+</div></section>
+
+<!-- ALCES BAND -->
+<section class="pad" id="alces" style="padding-top:20px"><div class="wrap">
+  <div class="band">
+    <div class="eyebrow" style="color:#bfeadd">النظام الرسمي</div>
+    <h2>حضّر لـ ALCES بثقة — وقلّل القناة الحمراء</h2>
+    <p style="color:#d7efe8;max-width:64ch;margin-top:8px">ALCES هو نظام الجمارك الرسمي للتفريغ. TRANSEXPERT يعيش في مرحلة التحضير:
+    يُخرج تصريح D10 كاملًا ومتحقَّقًا (صنف/قيمة/منشأ/كمية + هويات NIF-20)، فتُفرّغه بأقلّ خطأ وأقلّ خطر تفتيش.</p>
+    <div class="steps">
+      <div class="step"><b>1 · صنّف واحسب</b><span>البند الصحيح + الرسوم بالمصدر + التفضيل والشهادة.</span></div>
+      <div class="step"><b>2 · تحقّق من الهويات</b><span>NIF بصيغة 20 رقمًا، RC مطابق للنشاط، NIS، مادة الفرض.</span></div>
+      <div class="step"><b>3 · فحص ما قبل ALCES</b><span>قائمة تحقّق (توطين، EUR.1، شهادات) تقلّل مخاطر القناة الحمراء.</span></div>
+      <div class="step"><b>4 · صدّر D10</b><span>ورقة تحضير جاهزة (Excel/JSON) للتفريغ في ALCES.</span></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- HOW -->
+<section class="pad" id="how"><div class="wrap">
+  <div class="center" style="max-width:600px"><div class="eyebrow">البدء في دقائق</div><div class="h2">ثلاث خطوات</div></div>
+  <div class="grid g3 steps3" style="margin-top:44px">
+    <div class="card"><div class="n">1</div><h3 style="font-weight:800;margin-bottom:6px">أنشئ مساحة وكالتك</h3><p style="color:var(--muted);font-size:14.5px">تسجيل ذاتيّ ببريدك — تجربة 14 يومًا بلا بطاقة. بياناتك معزولة في مساحتك.</p></div>
+    <div class="card"><div class="n">2</div><h3 style="font-weight:800;margin-bottom:6px">ابحث وحضّر</h3><p style="color:var(--muted);font-size:14.5px">صنّف بضاعتك، احسب التكلفة، جهّز تصريح ALCES وتتبّع شحناتك.</p></div>
+    <div class="card"><div class="n">3</div><h3 style="font-weight:800;margin-bottom:6px">صدّر وسلّم</h3><p style="color:var(--muted);font-size:14.5px">صدّر D10 وExcel بترويستك، وأصدر عروض الأسعار والكشوف لعملائك.</p></div>
+  </div>
+</div></section>
+
+<!-- PRICING -->
+<section class="pad" id="pricing" style="background:#eef3f8"><div class="wrap">
+  <div class="center" style="max-width:600px"><div class="eyebrow">تسعير شفّاف</div><div class="h2">خطط تناسب مكتبك</div><p class="lead center">أسعار معلنة — لا «اطلب عرضًا». دفع محلّي (CIB/Edahabia) وخيار on-prem.</p></div>
+  <div class="grid g4" style="margin-top:40px;align-items:stretch">
+    <div class="price"><div class="name">مجاني</div><div class="amt"><b>0</b><span>دج/شهر</span></div>
+      <ul><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> بحث محدود يوميًا</li><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> البطاقة الجمركية مع المصدر</li><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> مستخدم واحد</li></ul>
+      <button class="btn btn-line" onclick="toast('نموذج عرض — تسجيل مجاني')">ابدأ</button></div>
+    <div class="price pop"><div class="badge-pop">الأكثر رواجًا</div><div class="name">Pro</div><div class="amt"><b>3 900</b><span>دج/شهر</span></div>
+      <ul><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> بحث غير محدود</li><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> حاسبة + PPI + تصاريح</li><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> جسر ALCES + تصدير Excel</li><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> دفع محلّي (Chargily)</li></ul>
+      <button class="btn btn-primary" onclick="toast('نموذج عرض — اشترك في Pro')">ترقية إلى Pro</button></div>
+    <div class="price"><div class="name">Office</div><div class="amt"><b>11 900</b><span>دج/شهر</span></div>
+      <ul><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> كل Pro + عدّة مقاعد</li><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> تتبّع الشحنات الحيّ</li><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> أدوار + تدقيق + أولوية دعم</li></ul>
+      <button class="btn btn-line" onclick="toast('نموذج عرض — اشترك في Office')">ترقية إلى Office</button></div>
+    <div class="price"><div class="name">On-prem</div><div class="amt"><b>خاص</b><span>سنويّ</span></div>
+      <ul><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> تثبيت محلّي على خادمك</li><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> بياناتك لا تغادر جهازك</li><li><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> ترخيص موقّع + دعم مرافَق</li></ul>
+      <button class="btn btn-line" onclick="toast('نموذج عرض — تواصل معنا')">تواصل معنا</button></div>
+  </div>
+</div></section>
+
+<!-- CTA -->
+<section class="pad"><div class="wrap"><div class="ctaband">
+  <div class="eyebrow" style="color:#bfeadd">جاهز للبدء؟</div>
+  <h2>صنّف بثقة. حضّر لـ ALCES. تتبّع شحناتك.</h2>
+  <p style="color:#c3d0dd;margin:10px auto 22px;max-width:52ch">انضمّ لوكالات العبور التي تعمل بذكاءٍ موثّق بالمصدر — تجربة 14 يومًا بلا بطاقة.</p>
+  <a class="btn btn-primary" href="#" onclick="toast('نموذج عرض — ابدأ مجانًا');return false">ابدأ مجانًا الآن</a>
+</div></div></section>
+
+<footer><div class="wrap">
+  <div class="cols">
+    <div>
+      <a class="brand" href="#top" style="margin-bottom:12px"><span class="mark">🛃</span> TRANSEXPERT <small style="color:#68809a">CHN</small></a>
+      <p style="font-size:13.5px;max-width:34ch">منصّة التعريفة الجمركية واللوجستيك الذكية لوكالات العبور — كل رقم بمصدره الرسمي.</p>
+      <p style="font-size:12.5px;color:#68809a;margin-top:12px">🇩🇿 صُنع في الجزائر — بتوقيع CHEHIANE</p>
+    </div>
+    <div><h4>المنتج</h4><a href="#features">الميزات</a><a href="#alces">توافق ALCES</a><a href="#pricing">الأسعار</a><a href="#how">كيف يعمل</a></div>
+    <div><h4>الموارد</h4><a href="#" onclick="toast('نموذج عرض');return false">دليل PPI</a><a href="#" onclick="toast('نموذج عرض');return false">دليل التفريغ في ALCES</a><a href="#" onclick="toast('نموذج عرض');return false">التعريفة الجمركية</a></div>
+    <div><h4>تواصل</h4><a href="#" onclick="toast('نموذج عرض');return false">اطلب عرضًا</a><a href="#" onclick="toast('نموذج عرض');return false">الدعم</a><a href="#" onclick="toast('نموذج عرض');return false">شركاء</a></div>
+  </div>
+  <div class="bottom"><span>© 2026 TRANSEXPERT CHN — جميع الحقوق محفوظة.</span><span>سياسة الخصوصية · شروط الاستخدام · امتثال 18-07</span></div>
+</div></footer>
+
+<div class="toast" id="toast"></div>
+<script>
+let tt;
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400);}
+// smooth-close mobile menu on link click
+document.querySelectorAll('.nav-links a').forEach(a=>a.addEventListener('click',()=>{if(window.innerWidth<=760)document.querySelector('.nav-links').style.display='none';}));
+</script>
+</body>
+</html>

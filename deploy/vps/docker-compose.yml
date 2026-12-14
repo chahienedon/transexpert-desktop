@@ -1,0 +1,46 @@
+# ============================================================
+#  TRANSEXPERT — نشر VPS: خادم التطبيق + Caddy (HTTPS تلقائي)
+#  التشغيل | run:
+#     cp .env.vps.example .env   ثم عدّل DOMAIN
+#     docker compose up -d --build
+# ============================================================
+services:
+  app:
+    build:
+      context: ../..                     # جذر المستودع | repo root
+      dockerfile: deploy/vps/Dockerfile
+    image: transexpert:latest
+    container_name: transexpert_app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PRODUCTION: "1"
+      SECURITY_HEADERS: "1"
+      ENABLE_DOCS: "0"
+      AGENCY_DB: /data/agency.sqlite3
+    volumes:
+      - tc_data:/data                    # قاعدة الوكالة الدائمة | persistent agency DB
+    expose:
+      - "8000"                           # داخلي فقط — لا يُنشر للمضيف | internal only
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: transexpert_caddy
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}                   # يُقرأ من ملف .env | from ./.env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data                  # شهادات Let's Encrypt | TLS certs (persist!)
+      - caddy_config:/config
+
+volumes:
+  tc_data:
+  caddy_data:
+  caddy_config:

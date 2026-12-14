@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مدير قواعد بيانات SQL — TRANSEXPERT</title>
+<style>
+:root{
+ --bg:#eef2f7;--surface:#fff;--surface2:#f7f9fc;--rail:#0d2438;--ink:#0f1e2e;--muted:#5c6b7c;--faint:#8a99a8;
+ --line:#e5ebf2;--line2:#d6dee8;--brand:#0e8a6e;--brand-ink:#0a6a55;--brand-soft:#dcf3ed;
+ --accent:#e6960a;--accent-soft:#fdf0d6;--info:#2f6fed;--info-soft:#e2ecff;--ok:#1f9d6b;--danger:#d6454f;--danger-soft:#fde8ea;
+ --r:12px;--sh:0 6px 24px rgba(16,30,46,.10);--font:"IBM Plex Sans Arabic","Segoe UI",system-ui,-apple-system,Tahoma,sans-serif;
+ --mono:"Consolas","Courier New",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--ink);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,textarea,select{font-family:inherit}
+.app{display:grid;grid-template-columns:270px 1fr;grid-template-rows:58px 1fr;height:100%}
+/* topbar */
+.top{grid-column:1/3;display:flex;align-items:center;gap:14px;padding:0 18px;background:var(--surface);border-bottom:1px solid var(--line);z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:16px}
+.brand .m{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--brand),#0a5c4b)}
+.brand small{color:var(--faint);font-weight:600;font-size:11.5px}
+.top .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:9px;font-weight:700;font-size:13.5px;transition:.15s;white-space:nowrap}
+.btn-p{background:var(--brand);color:#fff}.btn-p:hover{background:var(--brand-ink)}
+.btn-g{background:var(--surface2);border:1px solid var(--line2);color:var(--ink)}.btn-g:hover{background:var(--bg)}
+.btn-g:disabled{opacity:.5;cursor:not-allowed}
+.dbname{font-size:13px;color:var(--muted);font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block;margin-inline-end:5px}
+.dot.on{background:var(--ok)}
+/* sidebar */
+.side{grid-row:2;background:var(--surface);border-inline-end:1px solid var(--line);overflow-y:auto;padding:14px}
+.side h4{font-size:11.5px;color:var(--faint);font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin:6px 6px 10px}
+.tbl{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:9px;cursor:pointer;font-size:13.5px;transition:.12s;color:var(--ink)}
+.tbl:hover{background:var(--surface2)}
+.tbl.on{background:var(--brand-soft);color:var(--brand-ink);font-weight:700}
+.tbl .ic{color:var(--faint)}.tbl.on .ic{color:var(--brand)}
+.tbl .grow{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl .cnt{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;background:var(--surface2);padding:2px 7px;border-radius:999px}
+.tbl.on .cnt{background:#fff}
+.empty-side{color:var(--faint);font-size:13px;text-align:center;padding:30px 10px}
+/* main */
+.main{grid-row:2;display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;gap:4px;padding:10px 16px 0;border-bottom:1px solid var(--line);background:var(--surface)}
+.tab{padding:9px 15px;font-weight:700;font-size:13.5px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--brand);border-color:var(--brand)}
+.view{flex:1;overflow:auto;padding:16px;display:none}
+.view.on{display:block}
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.toolbar .title{font-weight:800;font-size:15px}
+.toolbar .sp{flex:1}
+.count-badge{font-size:12px;color:var(--muted);background:var(--surface2);border:1px solid var(--line);padding:4px 10px;border-radius:999px}
+/* grid */
+.gridwrap{border:1px solid var(--line);border-radius:var(--r);overflow:auto;background:var(--surface);max-height:calc(100vh - 210px)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+thead th{position:sticky;top:0;background:var(--surface2);border-bottom:2px solid var(--line);padding:9px 12px;text-align:right;font-weight:800;font-size:11.5px;color:var(--muted);white-space:nowrap;z-index:1}
+tbody td{padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:340px;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+tbody tr:hover{background:var(--surface2)}
+tbody td.null{color:var(--faint);font-style:italic}
+.pager{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--muted)}
+.pager button{padding:6px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--surface)}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+/* sql editor */
+.editor{display:flex;flex-direction:column;height:100%}
+.sqlbox{width:100%;min-height:130px;padding:14px;border:1px solid var(--line2);border-radius:var(--r);font-family:var(--mono);font-size:13.5px;background:#0d1b28;color:#cfe6dd;line-height:1.7;resize:vertical;direction:ltr;text-align:left}
+.sqlbox:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.runrow{display:flex;gap:10px;align-items:center;margin:12px 0}
+.msg{font-size:13px;font-weight:700;padding:8px 12px;border-radius:9px;display:none}
+.msg.ok{display:block;background:var(--brand-soft);color:var(--brand-ink)}
+.msg.err{display:block;background:var(--danger-soft);color:var(--danger)}
+.snip{font-size:12px;color:var(--info);background:var(--info-soft);padding:4px 10px;border-radius:999px;cursor:pointer;font-weight:700}
+/* welcome / dropzone */
+.welcome{grid-column:1/3;grid-row:2;display:grid;place-items:center;padding:24px}
+.drop{max-width:520px;width:100%;text-align:center;border:2px dashed var(--line2);border-radius:22px;padding:48px 30px;background:var(--surface);transition:.2s}
+.drop.hover{border-color:var(--brand);background:var(--brand-soft)}
+.drop .big{font-size:52px;margin-bottom:12px}
+.drop h2{font-size:22px;font-weight:900;margin-bottom:8px}
+.drop p{color:var(--muted);font-size:14.5px;margin-bottom:20px}
+.hint{color:var(--faint);font-size:12.5px;margin-top:16px}
+.pill-file{display:inline-flex;gap:7px;align-items:center;background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;margin:4px}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+.loading{color:var(--muted);font-size:14px}
+#file{display:none}
+</style>
+</head>
+<body>
+
+<!-- WELCOME (before a DB is loaded) -->
+<div class="welcome" id="welcome">
+  <div class="drop" id="drop">
+    <div class="big">🗄️</div>
+    <h2>مدير قواعد بيانات SQL</h2>
+    <p>اسحب ملف <b>.sqlite3 / .db / .sqlite</b> هنا، أو اخترْه — كل شيء يجري في متصفّحك،
+    <b>بياناتك لا تُرفع لأي خادم</b>.</p>
+    <button class="btn btn-p" style="font-size:15px;padding:12px 24px" onclick="document.getElementById('file').click()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg> اختر قاعدة بيانات</button>
+    <div style="margin-top:16px">
+      <span class="pill-file">📄 tariff_dz_2024.sqlite3</span>
+      <span class="pill-file">📄 agency.sqlite3</span>
+      <span class="pill-file">📄 transexpert_reference.sqlite3</span>
+    </div>
+    <div class="hint" id="engineHint">يُحمّل محرّك SQLite (sql.js) عند أول فتح — يتطلّب إنترنت أول مرّة فقط.</div>
+  </div>
+</div>
+
+<!-- APP (after load) -->
+<div class="app" id="app" style="display:none">
+  <div class="top">
+    <div class="brand"><span class="m">🗄️</span><div>مدير SQL<small style="display:block">TRANSEXPERT</small></div></div>
+    <span class="dbname"><span class="dot on"></span><span id="dbName">—</span></span>
+    <div class="sp"></div>
+    <button class="btn btn-g" onclick="document.getElementById('file').click()"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg> فتح آخر</button>
+    <button class="btn btn-g" id="btnSave" onclick="saveDb()"><svg class="i" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> حفظ القاعدة</button>
+  </div>
+
+  <aside class="side">
+    <h4>الجداول</h4>
+    <div id="tables"></div>
+  </aside>
+
+  <main class="main">
+    <div class="tabs">
+      <button class="tab on" onclick="tab('data')">📋 البيانات</button>
+      <button class="tab" onclick="tab('sql')">⌨️ استعلام SQL</button>
+      <button class="tab" onclick="tab('schema')">🧱 المخطّط</button>
+    </div>
+
+    <!-- data -->
+    <section class="view on" id="v-data">
+      <div class="toolbar"><span class="title" id="dataTitle">اختر جدولًا</span><span class="sp"></span>
+        <span class="count-badge" id="dataCount"></span>
+        <button class="btn btn-g" onclick="exportCsv(lastResult)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M4 21h16"/></svg> تصدير CSV</button>
+      </div>
+      <div class="gridwrap" id="dataGrid"><div style="padding:40px;text-align:center;color:var(--faint)">اختر جدولًا من اليمين لعرض بياناته.</div></div>
+      <div class="pager" id="pager" style="display:none">
+        <button onclick="pageMove(-1)" id="prev">◀ السابق</button>
+        <span id="pageInfo"></span>
+        <button onclick="pageMove(1)" id="nextp">التالي ▶</button>
+      </div>
+    </section>
+
+    <!-- sql -->
+    <section class="view" id="v-sql">
+      <div class="editor">
+        <textarea class="sqlbox" id="sql" spellcheck="false" placeholder="SELECT * FROM tariff_item LIMIT 20;">SELECT name FROM sqlite_master WHERE type='table';</textarea>
+        <div class="runrow">
+          <button class="btn btn-p" onclick="runSql()"><svg class="i" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> تشغيل (Ctrl+Enter)</button>
+          <button class="btn btn-g" onclick="exportCsv(lastResult)">تصدير CSV</button>
+          <span class="sp" style="flex:1"></span>
+          <span class="snip" onclick="setSql('SELECT * FROM sqlite_master WHERE type=\'table\';')">الجداول</span>
+          <span class="snip" onclick="setSql('SELECT * FROM tariff_item LIMIT 50;')">عيّنة بنود</span>
+        </div>
+        <div class="msg" id="sqlMsg"></div>
+        <div class="gridwrap" id="sqlGrid" style="margin-top:12px"></div>
+      </div>
+    </section>
+
+    <!-- schema -->
+    <section class="view" id="v-schema">
+      <div class="toolbar"><span class="title">مخطّط القاعدة (DDL)</span></div>
+      <div id="schema" style="font-family:var(--mono);font-size:12.5px;direction:ltr;text-align:left"></div>
+    </section>
+  </main>
+</div>
+
+<input type="file" id="file" accept=".sqlite3,.sqlite,.db,.db3">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+<script>
+let SQL=null, db=null, curTable=null, lastResult=null;
+let page=0; const PAGE=100; let totalRows=0;
+const $=s=>document.querySelector(s);
+
+async function ensureEngine(){
+  if(SQL) return;
+  $('#engineHint').textContent='… يُحمّل محرّك SQLite';
+  SQL = await initSqlJs({ locateFile: f => 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/'+f });
+  $('#engineHint').textContent='المحرّك جاهز.';
+}
+
+async function loadFile(file){
+  try{
+    await ensureEngine();
+    const buf = await file.arrayBuffer();
+    db = new SQL.Database(new Uint8Array(buf));
+    db.exec("SELECT 1"); // sanity
+    $('#dbName').textContent = file.name;
+    $('#welcome').style.display='none';
+    $('#app').style.display='grid';
+    renderTables(); renderSchema();
+  }catch(e){ alert('تعذّر فتح الملف: '+e.message+'\nتأكّد أنه قاعدة SQLite صالحة.'); }
+}
+
+function renderTables(){
+  const rows = safe("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+  const host=$('#tables');
+  if(!rows.length){ host.innerHTML='<div class="empty-side">لا جداول.</div>'; return; }
+  host.innerHTML = rows.map(r=>{
+    const n=r.name; let c='?';
+    try{ c = db.exec("SELECT COUNT(*) FROM \""+n+"\"")[0].values[0][0]; }catch(e){}
+    return `<div class="tbl" data-t="${n}" onclick="openTable('${n}')"><span class="ic">▦</span><span class="grow">${n}</span><span class="cnt">${c}</span></div>`;
+  }).join('');
+}
+
+function openTable(name){
+  curTable=name; page=0;
+  document.querySelectorAll('.tbl').forEach(t=>t.classList.toggle('on', t.dataset.t===name));
+  try{ totalRows = db.exec("SELECT COUNT(*) FROM \""+name+"\"")[0].values[0][0]; }catch(e){ totalRows=0; }
+  tab('data'); loadPage();
+}
+function loadPage(){
+  const res = db.exec(`SELECT * FROM "${curTable}" LIMIT ${PAGE} OFFSET ${page*PAGE}`);
+  lastResult = res[0] || {columns:[],values:[]};
+  $('#dataTitle').textContent = curTable;
+  $('#dataCount').textContent = totalRows.toLocaleString('fr-FR').replace(/,/g,' ')+' صفّ';
+  renderGrid($('#dataGrid'), lastResult);
+  const pages=Math.max(1,Math.ceil(totalRows/PAGE));
+  $('#pager').style.display = totalRows>PAGE?'flex':'none';
+  $('#pageInfo').textContent = `صفحة ${page+1} / ${pages}`;
+  $('#prev').disabled = page===0; $('#nextp').disabled = page>=pages-1;
+}
+function pageMove(d){ const pages=Math.ceil(totalRows/PAGE); page=Math.max(0,Math.min(pages-1,page+d)); loadPage(); }
+
+function renderGrid(host, res){
+  if(!res || !res.columns || !res.columns.length){ host.innerHTML='<div style="padding:30px;text-align:center;color:var(--faint)">لا نتائج / لا أعمدة.</div>'; return; }
+  const esc=v=> v==null?'<span class="null">NULL</span>': String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  let h='<table><thead><tr>'+res.columns.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>';
+  h+= res.values.map(row=>'<tr>'+row.map((v,i)=>`<td class="${v==null?'null':''}">${esc(v)}</td>`).join('')+'</tr>').join('');
+  h+='</tbody></table>';
+  host.innerHTML=h;
+}
+
+function runSql(){
+  const q=$('#sql').value.trim(); const m=$('#sqlMsg'); m.className='msg';
+  if(!q){ return; }
+  try{
+    const res = db.exec(q);
+    if(res.length){ lastResult=res[res.length-1]; renderGrid($('#sqlGrid'), lastResult); m.className='msg ok'; m.textContent=`✓ ${lastResult.values.length} صفّ.`; }
+    else{
+      // write/DDL
+      renderGrid($('#sqlGrid'), {columns:[],values:[]});
+      const ch = db.getRowsModified();
+      m.className='msg ok'; m.textContent=`✓ تمّ التنفيذ. صفوف متأثّرة: ${ch}. (اضغط «حفظ القاعدة» لحفظ التغييرات في ملف.)`;
+      renderTables();
+    }
+  }catch(e){ m.className='msg err'; m.textContent='✗ '+e.message; }
+}
+function setSql(q){ $('#sql').value=q; tab('sql'); }
+
+function renderSchema(){
+  const rows = safe("SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type,name");
+  $('#schema').innerHTML = rows.map(r=>`<div style="border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden"><div style="background:var(--surface2);padding:8px 12px;font-weight:800;color:var(--brand-ink);direction:rtl">${r.type} · ${r.name}</div><pre style="padding:12px;overflow:auto;margin:0;white-space:pre-wrap">${(r.sql||'').replace(/</g,'&lt;')}</pre></div>`).join('');
+}
+
+function safe(q){ try{ const r=db.exec(q); if(!r.length) return []; return r[0].values.map(row=>{const o={};r[0].columns.forEach((c,i)=>o[c]=row[i]);return o;}); }catch(e){ return []; } }
+
+function exportCsv(res){
+  if(!res||!res.columns||!res.columns.length){ alert('لا بيانات للتصدير.'); return; }
+  let csv = res.columns.map(csvCell).join(',')+'\n';
+  csv += res.values.map(r=>r.map(csvCell).join(',')).join('\n');
+  const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(curTable||'export')+'.csv'; a.click();
+}
+function csvCell(v){ if(v==null) return ''; v=String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
+
+function saveDb(){
+  if(!db){ return; }
+  const data = db.export();
+  const blob=new Blob([data],{type:'application/x-sqlite3'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=($('#dbName').textContent||'database.sqlite3'); a.click();
+}
+
+function tab(v){ document.querySelectorAll('.view').forEach(x=>x.classList.remove('on')); $('#v-'+v).classList.add('on');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on', t.textContent.includes(v==='data'?'البيانات':v==='sql'?'SQL':'المخطّط'))); }
+
+/* events */
+$('#file').addEventListener('change', e=>{ if(e.target.files[0]) loadFile(e.target.files[0]); });
+$('#sql').addEventListener('keydown', e=>{ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){ e.preventDefault(); runSql(); } });
+const drop=$('#drop');
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hover');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hover');}));
+drop.addEventListener('drop', e=>{ const f=e.dataTransfer.files[0]; if(f) loadFile(f); });
+</script>
+</body>
+</html>

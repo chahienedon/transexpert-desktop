@@ -1,0 +1,5 @@
+Path=%LOCALAPPDATA%\TransitCadet\app
+Setup=TransitCadet.exe
+Silent=2
+Overwrite=1
+Title=Transit Cadet Installer

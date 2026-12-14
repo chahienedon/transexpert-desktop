@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRANSEXPERT Cloud — منصّة التعريفة الجمركية الذكية</title>
+<style>
+:root{
+  --bg:#eef2f7;--surface:#fff;--surface2:#f7f9fc;--rail:#0d2438;--ink:#0f1e2e;
+  --muted:#5c6b7c;--faint:#8a99a8;--line:#e5ebf2;--line2:#d6dee8;
+  --brand:#0e8a6e;--brand-ink:#0a6a55;--brand-soft:#dcf3ed;--accent:#e6960a;--accent-soft:#fdf0d6;
+  --info:#2f6fed;--info-soft:#e2ecff;--ok:#1f9d6b;--warn:#e08a1e;--danger:#d6454f;--danger-soft:#fde8ea;
+  --sh-sm:0 1px 2px rgba(16,30,46,.06),0 1px 3px rgba(16,30,46,.08);--sh:0 6px 24px rgba(16,30,46,.10);
+  --sh-lg:0 18px 50px rgba(16,30,46,.18);--r:16px;--r-sm:11px;--r-lg:22px;
+  --font:"IBM Plex Sans Arabic","Cairo","Segoe UI",system-ui,-apple-system,"Noto Sans Arabic",Tahoma,sans-serif;
+}
+[data-theme="dark"]{--bg:#0a141e;--surface:#0f1c29;--surface2:#132434;--rail:#081019;--ink:#e8eef5;
+  --muted:#93a3b4;--faint:#64757f;--line:#1d2f40;--line2:#26394c;--brand:#22b892;--brand-ink:#1a9d7c;
+  --brand-soft:#0e2a26;--accent:#f0ad2e;--accent-soft:#2a2110;--info-soft:#122238;--danger-soft:#2a1416;}
+*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.55;overflow:hidden}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:14px}
+.mono{font-variant-numeric:tabular-nums;letter-spacing:.4px}
+.hidden{display:none!important}
+#auth{position:fixed;inset:0;z-index:60;display:flex;background:var(--bg)}
+#auth .art{flex:1.05;background:radial-gradient(1200px 500px at 80% -10%,rgba(14,138,110,.35),transparent 60%),radial-gradient(900px 600px at 0% 120%,rgba(47,111,237,.25),transparent 55%),linear-gradient(135deg,#0d2438,#0a5c4b);color:#fff;padding:52px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+#auth .art::after{content:"";position:absolute;inset:0;opacity:.10;background-image:radial-gradient(circle at 1px 1px,#fff 1px,transparent 0);background-size:26px 26px}
+#auth .art>*{position:relative;z-index:1}
+#auth .logo{display:flex;align-items:center;gap:12px;font-weight:800;font-size:20px}
+#auth h1{font-size:34px;line-height:1.28;margin:16px 0 12px;font-weight:800}
+#auth .sub{opacity:.9;font-size:15px;max-width:42ch}
+#auth .pills{display:flex;gap:9px;flex-wrap:wrap;margin-top:22px}
+#auth .pill{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);padding:7px 13px;border-radius:999px;font-size:12.5px}
+#auth .vs{margin-top:24px;font-size:13px;opacity:.85;border-inline-start:3px solid var(--accent);padding-inline-start:12px}
+#auth .form{flex:.95;display:flex;align-items:center;justify-content:center;padding:36px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+#auth .authcard{width:100%;max-width:400px;padding:0}
+.tabs2{display:flex;background:var(--surface2);border-radius:var(--r-sm);padding:4px;margin-bottom:22px}
+.tab2{flex:1;padding:10px;border-radius:8px;font-weight:700;font-size:14px;color:var(--muted)}
+.tab2.on{background:var(--surface);color:var(--brand);box-shadow:var(--sh-sm)}
+.pad{padding:26px}
+.field{margin-bottom:15px}.field label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.field input,.field select{width:100%;padding:12px 14px;border:1.5px solid var(--line2);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);transition:.15s}
+.field input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:var(--r-sm);font-weight:700;font-size:14.5px;transition:.15s;white-space:nowrap}
+.btn-primary{background:var(--brand);color:#fff;box-shadow:var(--sh-sm)}.btn-primary:hover{background:var(--brand-ink)}
+.btn-primary.wide{width:100%}
+.btn-ghost{background:var(--surface2);color:var(--ink);border:1px solid var(--line2)}.btn-ghost:hover{background:var(--bg)}
+.err{color:var(--danger);font-size:13px;margin-top:10px;min-height:18px}
+.hint{margin-top:14px;font-size:12px;color:var(--faint);text-align:center}
+.app{display:none;height:100%;grid-template-columns:1fr 86px;grid-template-rows:64px 1fr}
+.app.on{display:grid}
+.topbar{grid-column:1/3;grid-row:1;display:flex;align-items:center;gap:16px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--line);z-index:20}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;white-space:nowrap}
+.brand .mark{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--brand),#0a5c4b);font-size:17px}
+.cmd{flex:1;max-width:600px;position:relative}
+.cmd input{width:100%;padding:10px 42px 10px 14px;border-radius:999px;border:1.5px solid var(--line2);background:var(--surface2);color:var(--ink)}
+.cmd input:focus{outline:none;border-color:var(--brand);background:var(--surface);box-shadow:0 0 0 4px var(--brand-soft)}
+.cmd .ic{position:absolute;top:50%;transform:translateY(-50%);inset-inline-start:14px;color:var(--faint)}
+.sp{flex:1}
+.iconbtn{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--muted)}.iconbtn:hover{background:var(--surface2);color:var(--ink)}
+.planbadge{padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer}
+.userchip{display:flex;align-items:center;gap:9px;padding:4px 6px 4px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface2)}
+.userchip .av{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--info),#7aa2f7);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.userchip .nm{font-size:13px;font-weight:700;line-height:1.1}.userchip .rl{font-size:11px;color:var(--faint)}
+.rail{grid-column:2;grid-row:2;background:var(--rail);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:5px}
+.rail .r{width:60px;height:54px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#93a8bd;transition:.16s}
+.rail .r span{font-size:10.5px;font-weight:600}.rail .r:hover{background:rgba(255,255,255,.08);color:#fff}
+.rail .r.on{background:linear-gradient(135deg,var(--brand),#0a5c4b);color:#fff}
+.rail .sep{height:1px;width:44px;background:rgba(255,255,255,.10);margin:6px 0}.rail .grow{flex:1}
+.main{grid-column:1;grid-row:2;overflow-y:auto;padding:24px 28px 60px}
+.view{display:none;animation:rise .28s ease}.view.on{display:block}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.ph h1{font-size:24px;font-weight:800}.ph p{color:var(--muted);font-size:14px;margin-top:3px}
+.grid{display:grid;gap:16px}.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+@media(max-width:1050px){.g4{grid-template-columns:repeat(2,1fr)}.g3,.g2{grid-template-columns:1fr}}
+.kpi{padding:17px 18px;position:relative}.kpi .lab{font-size:13px;color:var(--muted);font-weight:600}
+.kpi .val{font-size:28px;font-weight:800;margin-top:5px}.kpi .ico{position:absolute;inset-inline-start:14px;top:14px;width:38px;height:38px;border-radius:11px;display:grid;place-items:center}
+.soft-b{background:var(--brand-soft);color:var(--brand-ink)}.soft-i{background:var(--info-soft);color:var(--info)}.soft-a{background:var(--accent-soft);color:var(--warn)}
+.sect{display:flex;align-items:center;justify-content:space-between;margin:24px 0 12px}.sect h3{font-size:16px;font-weight:800}
+.link{color:var(--brand);font-weight:700;font-size:13px;cursor:pointer}
+.searchbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;box-shadow:var(--sh)}
+.searchbox .row{display:flex;gap:12px}
+.searchbox input{flex:1;padding:15px 16px;font-size:16px;border:1.5px solid var(--line2);border-radius:var(--r-sm);background:var(--surface2)}
+.searchbox input:focus{outline:none;border-color:var(--brand);background:var(--surface);box-shadow:0 0 0 4px var(--brand-soft)}
+.chips{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.chip{padding:6px 13px;border-radius:999px;font-size:12.5px;font-weight:600;border:1px solid var(--line2);background:var(--surface2);color:var(--muted);cursor:pointer}
+.chip:hover{color:var(--brand);border-color:var(--brand)}
+.result{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);margin-top:11px;transition:.15s;cursor:pointer}
+.result:hover{border-color:var(--brand);box-shadow:var(--sh);transform:translateX(-3px)}
+.result .code{font-weight:800;font-size:15px}.result .desc{color:var(--muted);font-size:13px;margin-top:2px}.result .grow{flex:1;min-width:0}
+.badge{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.b-ok{background:var(--brand-soft);color:var(--brand-ink)}.b-info{background:var(--info-soft);color:var(--info)}
+.b-warn{background:var(--accent-soft);color:var(--warn)}.b-mut{background:var(--surface2);color:var(--muted);border:1px solid var(--line)}
+.b-dan{background:var(--danger-soft);color:var(--danger)}
+.keycap{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:8px;background:var(--accent-soft);color:var(--warn);font-weight:800;font-size:13px;border:1px solid rgba(224,138,30,.3)}
+.dossier-h{background:linear-gradient(135deg,var(--rail),#0a5c4b);color:#fff;border-radius:var(--r-lg);padding:22px 24px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.dossier-h::after{content:"";position:absolute;inset:0;opacity:.08;background-image:radial-gradient(circle at 1px 1px,#fff 1px,transparent 0);background-size:22px 22px}
+.dossier-h>*{position:relative;z-index:1}
+.dossier-h .code{font-size:28px;font-weight:800;letter-spacing:1px}.dossier-h .desc{opacity:.92;margin-top:5px;font-size:15px}
+.dossier-h .meta{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.dossier-h .m{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:7px 12px;font-size:12.5px}
+.dossier-h .m b{display:block;opacity:.75;font-size:10.5px;margin-bottom:2px}
+.tabs{display:flex;gap:4px;margin-top:18px;border-bottom:2px solid var(--line);flex-wrap:wrap}
+.tab{padding:10px 15px;font-weight:700;font-size:13.5px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px}
+.tab.on{color:var(--brand);border-color:var(--brand)}
+.tabpane{display:none;padding:16px 2px}.tabpane.on{display:block}
+table{width:100%;border-collapse:collapse}th,td{text-align:right;padding:11px 13px;font-size:14px}
+thead th{font-size:11.5px;color:var(--faint);font-weight:700;border-bottom:1px solid var(--line)}
+tbody tr{border-bottom:1px solid var(--line)}tbody tr:last-child{border:none}
+.src{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--info);font-weight:700;background:var(--info-soft);padding:3px 9px;border-radius:999px}
+.note{display:flex;gap:11px;padding:13px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface2);margin-bottom:9px}
+.note .n{width:5px;border-radius:6px;background:var(--info)}
+.calc-wrap{display:grid;grid-template-columns:330px 1fr;gap:18px}@media(max-width:880px){.calc-wrap{grid-template-columns:1fr}}
+.step{display:flex;align-items:center;gap:13px;padding:14px 16px;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);margin-bottom:10px}
+.step .n{width:32px;height:32px;border-radius:9px;background:var(--brand-soft);color:var(--brand-ink);display:grid;place-items:center;font-weight:800}
+.step .grow{flex:1}.step .amt{font-weight:800;font-size:15px}.step small{color:var(--faint);font-size:12px}
+.total{background:linear-gradient(135deg,var(--brand),#0a5c4b);color:#fff;border-radius:var(--r);padding:18px 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:var(--sh)}
+.total .t{font-size:26px;font-weight:800}
+.pill-s{padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700}
+.s-draft{background:var(--surface2);color:var(--muted);border:1px solid var(--line2)}.s-sub{background:var(--info-soft);color:var(--info)}
+.s-acc{background:var(--brand-soft);color:var(--brand-ink)}.s-rej{background:var(--danger-soft);color:var(--danger)}
+.list-row{display:flex;align-items:center;gap:13px;padding:12px 15px;border-bottom:1px solid var(--line)}.list-row:last-child{border:none}
+.avatar{width:36px;height:36px;border-radius:10px;background:var(--brand-soft);color:var(--brand-ink);display:grid;place-items:center;font-weight:700}
+.tag{font-size:11px;font-weight:700;color:var(--faint)}
+.lock{border:1.5px dashed var(--line2);border-radius:var(--r);padding:34px;text-align:center;background:var(--surface2)}
+.lock .big{font-size:40px;margin-bottom:8px}
+textarea{width:100%;min-height:150px;padding:13px;border:1.5px solid var(--line2);border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);resize:vertical;line-height:1.7}
+textarea:focus{outline:none;border-color:var(--brand);background:var(--surface)}
+.empty{text-align:center;padding:50px 20px;color:var(--faint)}.empty .big{font-size:40px;margin-bottom:8px}
+#toast{position:fixed;bottom:22px;inset-inline-start:22px;z-index:80;display:flex;flex-direction:column;gap:9px}
+.tt{background:var(--rail);color:#fff;padding:12px 17px;border-radius:12px;box-shadow:var(--sh-lg);font-size:14px;font-weight:600;display:flex;align-items:center;gap:9px;animation:rise .25s}
+.tt .dot{width:8px;height:8px;border-radius:50%;background:var(--brand)}
+.modal{position:fixed;inset:0;z-index:70;background:rgba(9,20,30,.55);display:none;align-items:center;justify-content:center;padding:20px}
+.modal.on{display:flex}.modal .box{background:var(--surface);border-radius:var(--r-lg);max-width:440px;width:100%;padding:26px;box-shadow:var(--sh-lg)}
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}svg.i.sm{width:16px;height:16px}
+.price{display:flex;align-items:baseline;gap:6px;margin:6px 0 14px}.price b{font-size:30px;font-weight:800}
+.feat{display:flex;align-items:center;gap:9px;font-size:13.5px;margin-bottom:8px;color:var(--muted)}
+.feat svg{color:var(--brand);flex-shrink:0}
+</style>
+</head>
+<body>
+
+<div id="auth">
+  <div class="art">
+    <div class="logo"><span style="font-size:25px">🛃</span> TRANSEXPERT <span style="opacity:.6;font-weight:600">Cloud</span></div>
+    <div>
+      <h1>التعريفة الجمركية الجزائرية<br>بعمقٍ لا مثيل له — وكل رقمٍ بمصدره.</h1>
+      <p class="sub">صنّف بضاعتك، احسب رسومك بشفافية، وجهّز PPI — من أي مكان،
+      وبياناتك معزولة في مساحة عملك على الخادم.</p>
+      <div class="pills"><span class="pill">✦ عُهدة المصدر</span><span class="pill">✦ حاسبة cascade</span><span class="pill">✦ مساعد PPI</span><span class="pill">✦ سير عمل الوكالة</span><span class="pill">✦ خطة مجانية</span></div>
+      <div class="vs">خادم حقيقي: مصادقة برموز موقّعة + قاعدة SQLite + عزل مستأجرين على الخادم.</div>
+    </div>
+    <div style="opacity:.7;font-size:12.5px">الإصدار النشط: DZ-2024 · قانون المالية 2024</div>
+  </div>
+  <div class="form">
+    <div class="card authcard">
+      <div class="pad">
+        <div class="tabs2"><button class="tab2 on" id="tabSignup" onclick="showTab('signup')">إنشاء مساحة عمل</button><button class="tab2" id="tabLogin" onclick="showTab('login')">تسجيل الدخول</button></div>
+        <div id="paneSignup">
+          <div class="field"><label>اسم الوكالة / مساحة العمل</label><input id="suWorkspace" placeholder="مكتب عبور وهران"></div>
+          <div class="field"><label>البريد الإلكتروني</label><input id="suEmail" type="email" placeholder="you@agency.dz"></div>
+          <div class="field"><label>كلمة المرور</label><input id="suPass" type="password" placeholder="8 أحرف على الأقل"></div>
+          <div class="err" id="suErr"></div>
+          <button class="btn btn-primary wide" onclick="doSignup()">ابدأ مجانًا — تجربة 14 يومًا</button>
+          <p class="hint">بلا بطاقة بنكية. كل الميزات خلال التجربة.</p>
+        </div>
+        <div id="paneLogin" class="hidden">
+          <div class="field"><label>البريد الإلكتروني</label><input id="liEmail" type="email" placeholder="you@agency.dz"></div>
+          <div class="field"><label>كلمة المرور</label><input id="liPass" type="password" placeholder="••••••••"></div>
+          <div class="err" id="liErr"></div>
+          <button class="btn btn-primary wide" onclick="doLogin()">دخول</button>
+          <p class="hint">مصادقة حقيقية على الخادم (رمز موقّع + كلمة مرور مُجزّأة PBKDF2).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="brand"><span class="mark">🛃</span> TRANSEXPERT <span style="color:var(--faint);font-weight:600">Cloud</span></div>
+    <div class="cmd"><span class="ic"><svg class="i sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg></span>
+      <input id="globalq" placeholder="ابحث عن منتج أو كود…  (زيت زيتون، 8517، قمح)" onkeydown="if(event.key==='Enter'){go('search');runSearch(this.value)}"></div>
+    <div class="sp"></div>
+    <span class="planbadge" id="planBadge" onclick="go('billing')"></span>
+    <button class="iconbtn" onclick="toggleTheme()" title="السمة"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6 6L5 5M18 18l1 1M6 18l-1 1M18 6l1-1"/><circle cx="12" cy="12" r="4"/></svg></button>
+    <div class="userchip"><div class="av" id="uav">A</div><div><div class="nm" id="unm">—</div><div class="rl" id="uwork">—</div></div></div>
+    <button class="iconbtn" onclick="doLogout()" title="خروج"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+  </div>
+  <nav class="rail" id="rail">
+    <button class="r on" data-v="dashboard" onclick="go('dashboard')"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg><span>اللوحة</span></button>
+    <button class="r" data-v="search" onclick="go('search')"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><span>البحث</span></button>
+    <button class="r" data-v="calc" onclick="go('calc')"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h3M8 18h3"/></svg><span>الحاسبة</span></button>
+    <button class="r" data-v="ppi" onclick="go('ppi')"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg><span>PPI</span></button>
+    <div class="sep"></div>
+    <button class="r" data-v="declarations" onclick="go('declarations')"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><span>تصاريح</span></button>
+    <button class="r" data-v="clients" onclick="go('clients')"><svg class="i" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>عملاء</span></button>
+    <div class="grow"></div>
+    <button class="r" data-v="billing" onclick="go('billing')"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><span>الاشتراك</span></button>
+  </nav>
+  <main class="main" id="main">
+    <section class="view on" id="v-dashboard">
+      <div class="ph"><div><h1 id="dashHi">لوحة القيادة</h1><p>نظرة سريعة على نشاط مساحة عملك.</p></div>
+        <button class="btn btn-primary" onclick="go('search')"><svg class="i sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg> بحث جديد</button></div>
+      <div class="grid g4">
+        <div class="card kpi"><div class="ico soft-b"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg></div><div class="lab">التصاريح</div><div class="val" id="kDecl">0</div></div>
+        <div class="card kpi"><div class="ico soft-i"><svg class="i" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div><div class="lab">العملاء</div><div class="val" id="kCli">0</div></div>
+        <div class="card kpi"><div class="ico soft-a"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg></div><div class="lab">عمليات بحث اليوم</div><div class="val" id="kSearch">0</div></div>
+        <div class="card kpi"><div class="ico soft-b"><svg class="i" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg></div><div class="lab">الخطة</div><div class="val" id="kPlan" style="font-size:20px">—</div></div>
+      </div>
+      <div class="sect"><h3>ابدأ من هنا</h3></div>
+      <div class="grid g3">
+        <div class="card pad" style="cursor:pointer" onclick="go('search')"><h3 style="font-size:15px">🔎 البحث الذكي</h3><p style="color:var(--muted);font-size:13.5px;margin-top:5px">اسم أو كود → البطاقة الكاملة مع المصدر.</p></div>
+        <div class="card pad" style="cursor:pointer" onclick="go('ppi')"><h3 style="font-size:15px">📋 مساعد PPI</h3><p style="color:var(--muted);font-size:13.5px;margin-top:5px">الصق سطور الفاتورة → تصنيف + تصدير.</p></div>
+        <div class="card pad" style="cursor:pointer" onclick="go('calc')"><h3 style="font-size:15px">🧮 حاسبة التكلفة</h3><p style="color:var(--muted);font-size:13.5px;margin-top:5px">CIF → الرسوم بالوعاء والترتيب.</p></div>
+      </div>
+      <div class="sect"><h3>آخر التصاريح</h3><span class="link" onclick="go('declarations')">عرض الكل ←</span></div>
+      <div class="card" id="dashDecl"></div>
+    </section>
+    <section class="view" id="v-search">
+      <div class="ph"><div><h1>البحث الذكي</h1><p>بحث متدرّج بالثقة — بالاسم (عربي/فرنسي) أو بالكود.</p></div><div id="searchQuota" class="tag"></div></div>
+      <div class="searchbox"><div class="row"><input id="sq" placeholder="مثال: زيت زيتون · smartphone · 8703 · قمح · دواء" onkeydown="if(event.key==='Enter')runSearch(this.value)">
+        <button class="btn btn-primary" style="padding:0 24px" onclick="runSearch(document.getElementById('sq').value)">بحث</button></div>
+        <div class="chips"><span class="chip" onclick="qk('زيت زيتون')">زيت زيتون</span><span class="chip" onclick="qk('هاتف')">هاتف ذكي</span><span class="chip" onclick="qk('8703')">8703</span><span class="chip" onclick="qk('قمح')">قمح</span><span class="chip" onclick="qk('دواء')">دواء</span></div></div>
+      <div id="results" style="margin-top:6px"></div>
+    </section>
+    <section class="view" id="v-item"><div style="margin-bottom:14px"><span class="link" onclick="go('search')">← رجوع للبحث</span></div><div id="dossier"></div></section>
+    <section class="view" id="v-calc"><div class="ph"><div><h1>حاسبة التكلفة الجمركية</h1><p>من CIF إلى التكلفة النهائية — كل رسم بوعائه وترتيب احتسابه.</p></div></div><div id="calcBody"></div></section>
+    <section class="view" id="v-ppi"><div class="ph"><div><h1>مساعد PPI — البرنامج التقديري للاستيراد</h1><p>الصق سطور فاتورتك (منتج ؛ CIF لكل سطر) → تصنيف تلقائي + تصدير.</p></div></div><div id="ppiBody"></div></section>
+    <section class="view" id="v-declarations"><div class="ph"><div><h1>التصاريح</h1><p>سير عمل التصاريح — معزول في مساحة عملك على الخادم.</p></div><button class="btn btn-primary" onclick="newDecl()">+ تصريح جديد</button></div><div id="declBody"></div></section>
+    <section class="view" id="v-clients"><div class="ph"><div><h1>العملاء</h1><p>دفتر عملاء وكالتك.</p></div><button class="btn btn-primary" onclick="newClient()">+ عميل جديد</button></div><div id="clientsBody"></div></section>
+    <section class="view" id="v-billing"><div class="ph"><div><h1>الاشتراك والخطط</h1><p>تسعير شفّاف — بخلاف «اطلب عرضًا» لدى المنافس.</p></div></div><div id="billingBody"></div></section>
+  </main>
+</div>
+
+<div id="toast"></div>
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+
+<script>
+const $=s=>document.querySelector(s);
+let TOKEN=localStorage.getItem('tcx_token')||'';
+let ME=null;
+function fmt(n){return Math.round(n).toLocaleString('fr-FR').replace(/,/g,' ')}
+function toast(m){const t=document.createElement('div');t.className='tt';t.innerHTML='<span class="dot"></span>'+m;$('#toast').appendChild(t);setTimeout(()=>{t.style.opacity=0;setTimeout(()=>t.remove(),300)},2600);}
+function toggleTheme(){const h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark';}
+/* ---- API ---- */
+async function api(path,opts){
+  opts=opts||{};opts.headers=Object.assign({'Content-Type':'application/json'},opts.headers||{});
+  if(TOKEN)opts.headers['Authorization']='Bearer '+TOKEN;
+  const r=await fetch(path,opts);let data={};try{data=await r.json()}catch(e){}
+  if(!r.ok){const err=new Error(data.detail||('خطأ '+r.status));err.status=r.status;err.detail=data.detail;throw err;}
+  return data;
+}
+function isPaid(){return ME&&(ME.plan==='pro'||ME.plan==='trial')}
+/* ---- auth ---- */
+function showTab(w){const su=w==='signup';$('#tabSignup').classList.toggle('on',su);$('#tabLogin').classList.toggle('on',!su);$('#paneSignup').classList.toggle('hidden',!su);$('#paneLogin').classList.toggle('hidden',su);}
+async function doSignup(){
+  const e=$('#suErr');e.textContent='';
+  try{const d=await api('/api/signup',{method:'POST',body:JSON.stringify({workspace:$('#suWorkspace').value,email:$('#suEmail').value,password:$('#suPass').value})});
+    TOKEN=d.token;localStorage.setItem('tcx_token',TOKEN);ME=d;boot();}
+  catch(err){e.textContent=err.detail||err.message;}
+}
+async function doLogin(){
+  const e=$('#liErr');e.textContent='';
+  try{const d=await api('/api/login',{method:'POST',body:JSON.stringify({email:$('#liEmail').value,password:$('#liPass').value})});
+    TOKEN=d.token;localStorage.setItem('tcx_token',TOKEN);ME=d;boot();}
+  catch(err){e.textContent=err.detail||err.message;}
+}
+function doLogout(){TOKEN='';ME=null;localStorage.removeItem('tcx_token');location.reload();}
+/* ---- boot ---- */
+function boot(){
+  $('#auth').style.display='none';$('#app').classList.add('on');
+  $('#unm').textContent=ME.name;$('#uwork').textContent=ME.workspace;$('#uav').textContent=(ME.name[0]||'A').toUpperCase();
+  $('#dashHi').textContent='مرحبًا — '+ME.workspace;
+  planBadge();go('dashboard');
+}
+function planBadge(){const b=$('#planBadge');const p=ME.plan;
+  if(p==='pro'){b.textContent='Pro ✓';b.style.background='var(--brand-soft)';b.style.color='var(--brand-ink)';}
+  else if(p==='trial'){b.textContent='تجربة · '+ME.trial_days+'ي';b.style.background='var(--accent-soft)';b.style.color='var(--warn)';}
+  else{b.textContent='مجاني · ترقية';b.style.background='var(--info-soft)';b.style.color='var(--info)';}}
+function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));const el=$('#v-'+v);if(el)el.classList.add('on');
+  document.querySelectorAll('.rail .r').forEach(r=>r.classList.toggle('on',r.dataset.v===v));$('#main').scrollTop=0;
+  if(v==='dashboard')loadDash();if(v==='calc')renderCalc();if(v==='ppi')renderPPI();if(v==='declarations')loadDecls();if(v==='clients')loadClients();if(v==='billing')renderBilling();if(v==='search')quota();}
+function lockBox(msg){return `<div class="lock"><div class="big">🔒</div><p style="font-weight:700;margin-bottom:4px">ميزة مدفوعة</p><p style="color:var(--muted);font-size:13.5px;margin-bottom:16px">${msg}</p><button class="btn btn-primary" onclick="go('billing')">عرض الخطط والترقية</button></div>`}
+/* ---- dashboard ---- */
+async function loadDash(){
+  try{const d=await api('/api/dashboard');ME.plan=d.plan;planBadge();
+    $('#kDecl').textContent=d.declarations;$('#kCli').textContent=d.clients;$('#kSearch').textContent=d.searches_today;
+    $('#kPlan').textContent=({pro:'Pro',trial:'تجربة',free:'مجاني'})[d.plan];
+    const st={acc:['مقبول','s-acc'],sub:['مقدَّم','s-sub'],draft:['مسودة','s-draft'],rej:['مرفوض','s-rej']};
+    $('#dashDecl').innerHTML=d.recent.length?d.recent.map(x=>`<div class="list-row"><div class="avatar soft-i">${(x.ref||'D').slice(-3)}</div><div class="grow"><b>${x.ref}</b><div class="tag">${x.client||'—'} · ${x.lines} بنود</div></div><span class="mono" style="color:var(--muted)">${fmt(x.total)} دج</span><span class="pill-s ${st[x.status][1]}">${st[x.status][0]}</span></div>`).join(''):'<div class="empty"><div class="big">📄</div>لا تصاريح بعد — أنشئ أوّل تصريح.</div>';
+  }catch(err){toast(err.detail||'تعذّر تحميل اللوحة')}
+}
+/* ---- search ---- */
+function quota(){const q=$('#searchQuota');q.textContent=isPaid()?('بحث غير محدود ('+ME.plan+')'):'الخطة المجانية: حدّ يومي للبحث';}
+function qk(q){$('#sq').value=q;runSearch(q)}
+async function runSearch(q){
+  go('search');$('#sq').value=q;q=(q||'').trim();const box=$('#results');if(!q){box.innerHTML='';return}
+  box.innerHTML='<div class="empty">…</div>';
+  try{const d=await api('/api/search?q='+encodeURIComponent(q));
+    if(!d.results.length){box.innerHTML='<div class="empty"><div class="big">🔎</div>لا نتائج. جرّب: زيت زيتون، هاتف، 8703، قمح، دواء.</div>';return}
+    box.innerHTML=d.results.map(it=>`<div class="result" onclick="showItem('${it.code}')"><span class="keycap" title="مفتاح التحقق">${it.key}</span>
+      <div class="grow"><div class="code mono">${it.code}</div><div class="desc">${it.ar} · <span style="color:var(--faint)">${it.fr}</span></div></div>
+      <span class="badge b-mut">${(it.chapter||'').split('—')[0].trim()}</span><span class="badge ${it.score>=99?'b-ok':'b-info'}">ثقة ${it.score}</span><span class="src">📄 مصدر</span></div>`).join('');
+    loadDash();
+  }catch(err){if(err.status===402){box.innerHTML=lockBox(err.detail);}else{box.innerHTML='<div class="empty">تعذّر البحث</div>';}}
+}
+/* ---- dossier ---- */
+async function showItem(code){
+  go('item');$('#dossier').innerHTML='<div class="empty">…</div>';
+  let it;try{it=await api('/api/items/'+code);}catch(err){$('#dossier').innerHTML='<div class="empty">تعذّر الجلب</div>';return;}
+  const pb=p=>p.includes('0%')||p.includes('معفى')?'b-ok':p.includes('مُستثنى')?'b-warn':'b-mut';
+  const allSrc=[...new Set([...it.duties.map(d=>d.src),...it.prefs.map(p=>p.src),...it.restr.map(r=>r.src)])];
+  $('#dossier').innerHTML=`
+  <div class="dossier-h"><div style="display:flex;align-items:center;gap:13px;flex-wrap:wrap"><div class="code mono">${it.code}</div><span class="keycap" style="height:30px;font-size:14px" title="مفتاح التحقق — يُخزَّن حرفيًا">${it.key}</span></div>
+    <div class="desc">${it.ar} — <span style="opacity:.85">${it.fr}</span></div>
+    <div class="meta"><div class="m"><b>الفصل</b>${it.chapter}</div><div class="m"><b>البند</b>${it.heading}</div><div class="m"><b>الوحدة</b>${it.unit}</div><div class="m"><b>الإصدار</b>DZ-2024</div></div></div>
+  <div class="tabs"><button class="tab on" onclick="tab(this,'p-d')">الرسوم</button><button class="tab" onclick="tab(this,'p-p')">التفضيلات</button><button class="tab" onclick="tab(this,'p-r')">القيود</button><button class="tab" onclick="tab(this,'p-n')">ملاحظات قانونية</button><button class="tab" onclick="tab(this,'p-s')">المصادر</button></div>
+  <div class="card" style="border-top-left-radius:0;border-top-right-radius:0">
+    <div class="tabpane on" id="p-d"><table><thead><tr><th>الرسم</th><th>النسبة</th><th>الوعاء (assiette)</th><th>المصدر</th></tr></thead><tbody>
+      ${it.duties.map((d,i)=>`<tr><td><span class="keycap" style="width:22px;min-width:22px;height:22px;background:var(--brand-soft);color:var(--brand-ink);border-color:transparent">${i+1}</span> ${d.n}</td><td class="mono" style="font-weight:800">${d.rate}%</td><td style="color:var(--muted)">${d.base}</td><td><span class="src">📄 ${d.src}</span></td></tr>`).join('')}
+      </tbody></table><div style="padding:12px 14px;color:var(--faint);font-size:12px">الرسوم بترتيب احتسابها (cascade) — الأرقام من قاعدة التعريفة حرفيًا.</div></div>
+    <div class="tabpane" id="p-p"><table><thead><tr><th>منطقة المنشأ/الاتفاقية</th><th>الإجراء</th><th>إثبات المنشأ</th><th>المصدر</th></tr></thead><tbody>
+      ${it.prefs.map(p=>`<tr><td>${p.area}</td><td><span class="badge ${pb(p.pref)}">${p.pref}</span></td><td>${p.proof}</td><td><span class="src">📄 ${p.src}</span></td></tr>`).join('')}
+      </tbody></table><div style="padding:12px 14px;color:var(--faint);font-size:12px">تمييز: 0% (تفضيل) ≠ مُستثنى ≠ لا إجراء.</div></div>
+    <div class="tabpane" id="p-r"><div style="padding:14px">${it.restr.map(r=>`<div class="note"><div class="n" style="background:var(--warn)"></div><div><b>${r.t}</b><div style="color:var(--muted);font-size:13px;margin-top:3px">${r.d}</div><div style="margin-top:7px"><span class="src">📄 ${r.src}</span></div></div></div>`).join('')}</div></div>
+    <div class="tabpane" id="p-n"><div style="padding:14px">${it.notes.map(nn=>`<div class="note"><div class="n"></div><div><b>${nn.t}</b><div style="color:var(--muted);font-size:13px;margin-top:3px">${nn.d}</div></div></div>`).join('')}</div></div>
+    <div class="tabpane" id="p-s"><div style="padding:16px"><p style="color:var(--muted);margin-bottom:12px">كل معلومة مقرونة بصفحتها الرسمية:</p><div style="display:flex;gap:8px;flex-wrap:wrap">${allSrc.map(s=>`<span class="src" style="padding:7px 12px">📄 ${s}</span>`).join('')}</div></div></div>
+  </div>
+  <div style="display:flex;gap:11px;margin-top:16px"><button class="btn btn-primary" onclick="calcFor('${it.code}')">احسب التكلفة →</button><button class="btn btn-ghost" onclick="addToDecl('${it.code}')">إضافة إلى تصريح</button></div>`;
+}
+function tab(b,id){b.parentElement.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));b.classList.add('on');document.querySelectorAll('#v-item .tabpane').forEach(p=>p.classList.remove('on'));$('#'+id).classList.add('on');}
+/* ---- calc ---- */
+let CALC_CODE='1509.10.10.00';
+function calcFor(code){CALC_CODE=code;go('calc');}
+function renderCalc(){
+  const body=$('#calcBody');
+  if(!isPaid()){body.innerHTML=lockBox('حاسبة التكلفة الحتمية متاحة في الخطة المدفوعة (مجانية خلال التجربة).');return}
+  const opts=['1509.10.10.00','8517.13.00.00','8703.23.00.00','1001.19.00.00','3004.90.00.00'];
+  const names={'1509.10.10.00':'زيت زيتون','8517.13.00.00':'هاتف ذكي','8703.23.00.00':'سيارة سياحية','1001.19.00.00':'قمح صلب','3004.90.00.00':'أدوية'};
+  body.innerHTML=`<div class="calc-wrap"><div class="card pad">
+    <div class="field"><label>البند الجمركي</label><select id="calcSel">${opts.map(c=>`<option value="${c}" ${c===CALC_CODE?'selected':''}>${c} — ${names[c]}</option>`).join('')}</select></div>
+    <div class="field"><label>قيمة CIF (دج)</label><input id="cif" class="mono" value="100000" onkeydown="if(event.key==='Enter')doCalc()"></div>
+    <button class="btn btn-primary wide" onclick="doCalc()">احسب</button>
+    <p class="hint" style="text-align:right">الأرقام من قاعدة التعريفة — لا يخترعها نموذج.</p></div>
+    <div><div id="cascade"></div><div class="total" id="calcTotal" style="display:none"></div></div></div>`;
+  doCalc();
+}
+async function doCalc(){
+  const code=$('#calcSel')?$('#calcSel').value:CALC_CODE;CALC_CODE=code;
+  const cif=parseFloat(($('#cif').value||'0').replace(/\s/g,''))||0;
+  try{const d=await api('/api/calculate?code='+code+'&cif='+cif);
+    $('#cascade').innerHTML=d.steps.map((s,i)=>`<div class="step"><div class="n">${i+1}</div><div class="grow"><div style="font-weight:700">${s.n}</div><small>${s.note}</small></div><div class="amt mono">${fmt(s.amt)}</div></div>`).join('');
+    const t=$('#calcTotal');t.style.display='flex';t.innerHTML=`<div><div style="opacity:.85;font-size:13px">التكلفة الجمركية النهائية</div><div class="t mono">${fmt(d.total)} دج</div></div><div style="text-align:left;font-size:13px;opacity:.85">الرسوم: ${fmt(d.duties)} دج<br>(${(cif?d.duties/cif*100:0).toFixed(1)}% من CIF)</div>`;
+  }catch(err){if(err.status===402){$('#calcBody').innerHTML=lockBox(err.detail);}else toast('تعذّر الحساب')}
+}
+/* ---- ppi ---- */
+function renderPPI(){
+  const body=$('#ppiBody');
+  if(!isPaid()){body.innerHTML=lockBox('مساعد PPI متاح في الخطة المدفوعة.');return}
+  body.innerHTML=`<div class="grid g2"><div class="card pad">
+    <label style="font-size:13px;font-weight:600;color:var(--muted)">الصق سطور الفاتورة (سطر لكل منتج، صيغة: المنتج ؛ CIF)</label>
+    <textarea id="ppiIn" style="margin-top:8px" placeholder="زيت زيتون ؛ 120000&#10;هاتف ذكي ؛ 80000&#10;قمح صلب ؛ 300000&#10;دواء ؛ 45000"></textarea>
+    <button class="btn btn-primary wide" style="margin-top:10px" onclick="runPPI()">صنّف وابنِ الجدول</button>
+    <p class="hint" style="text-align:right">يطابق كل سطر ببند تعريفي ويحسب رسومه — مع المصدر.</p></div>
+    <div class="card pad"><h3 style="font-size:15px;margin-bottom:4px">لماذا أفضل من المنافس؟</h3>
+    <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>كل بند مقرون بمصدره الرسمي</div>
+    <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>رسوم شفّافة بالوعاء والترتيب</div>
+    <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>تصدير CSV جاهز</div>
+    <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>معزول في مساحة عملك على الخادم</div></div></div>
+    <div id="ppiOut" style="margin-top:16px"></div>`;
+}
+async function runPPI(){
+  const raw=$('#ppiIn').value.trim();if(!raw){toast('الصق بعض السطور أولًا');return}
+  try{const d=await api('/api/ppi',{method:'POST',body:JSON.stringify({text:raw})});
+    window._ppi=d.rows;
+    $('#ppiOut').innerHTML=`<div class="card"><table><thead><tr><th>المنتج</th><th>البند المطابق</th><th>CIF</th><th>الرسوم</th><th>الإجمالي</th><th>مصدر</th></tr></thead><tbody>
+      ${d.rows.map(r=>`<tr><td>${r.name}</td><td>${r.code?`<span class="mono" style="font-weight:700">${r.code}</span> <span class="badge b-ok" style="font-size:11px">تطابق</span>`:'<span class="badge b-dan">بلا تطابق</span>'}</td><td class="mono">${fmt(r.cif)}</td><td class="mono">${fmt(r.duties)}</td><td class="mono" style="font-weight:700">${fmt(r.total)}</td><td>${r.code?`<span class="src">📄 ${r.src}</span>`:'—'}</td></tr>`).join('')}
+      </tbody><tfoot><tr style="border-top:2px solid var(--line)"><td colspan="3" style="font-weight:800">الإجمالي</td><td class="mono" style="font-weight:800">${fmt(d.total_duties)}</td><td class="mono" style="font-weight:800">${fmt(d.total)}</td><td></td></tr></tfoot></table>
+      <div style="padding:14px;display:flex;gap:10px"><button class="btn btn-primary" onclick="exportPPI()">تصدير CSV</button><span class="tag" style="align-self:center">${d.rows.length} سطور · ${d.matched} مطابقة</span></div></div>`;
+  }catch(err){if(err.status===402){$('#ppiBody').innerHTML=lockBox(err.detail);}else toast('تعذّر التصنيف')}
+}
+function exportPPI(){
+  const rows=window._ppi||[];let csv="produit,code_sh,cle,cif,droits,total,source\n";
+  rows.forEach(r=>{csv+=`"${r.name}",${r.code||''},${r.key||''},${Math.round(r.cif)},${Math.round(r.duties)},${Math.round(r.total)},${r.src||''}\n`;});
+  const b=new Blob(["﻿"+csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='PPI_transexpert.csv';a.click();toast('تم تصدير ملف PPI');
+}
+/* ---- clients ---- */
+async function loadClients(){
+  const body=$('#clientsBody');
+  if(!isPaid()){body.innerHTML=lockBox('دفتر العملاء وسير عمل الوكالة متاحان في الخطة المدفوعة.');return}
+  try{const d=await api('/api/clients');
+    body.innerHTML=d.clients.length?`<div class="grid g3">${d.clients.map(c=>`<div class="card pad"><div style="display:flex;align-items:center;gap:11px"><div class="avatar">${c.name[0]}</div><div class="grow"><b>${c.name}</b><div class="tag">NIF ${c.nif||'—'}</div></div></div></div>`).join('')}</div>`:'<div class="empty"><div class="big">👥</div>لا عملاء بعد — أضِف أول عميل.</div>';
+  }catch(err){if(err.status===402)body.innerHTML=lockBox(err.detail);else toast('تعذّر التحميل')}
+}
+function newClient(){if(!isPaid()){go('billing');return}
+  modal(`<h3 style="font-size:18px;margin-bottom:14px">عميل جديد</h3><div class="field"><label>الاسم</label><input id="ncName" placeholder="مؤسسة النور"></div><div class="field"><label>الرقم الجبائي (NIF)</label><input id="ncNif" placeholder="0987 6543 21"></div><div style="display:flex;gap:10px;margin-top:8px"><button class="btn btn-primary" onclick="saveClient()">حفظ</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div>`);}
+async function saveClient(){const n=$('#ncName').value.trim();if(!n){toast('أدخل الاسم');return}
+  try{await api('/api/clients',{method:'POST',body:JSON.stringify({name:n,nif:$('#ncNif').value})});closeModal();loadClients();toast('تمت إضافة العميل');}catch(err){toast(err.detail||'تعذّر الحفظ')}}
+/* ---- declarations ---- */
+async function loadDecls(){
+  const body=$('#declBody');
+  if(!isPaid()){body.innerHTML=lockBox('سير عمل التصاريح متاح في الخطة المدفوعة.');return}
+  try{const d=await api('/api/declarations');const st={acc:['مقبول','s-acc'],sub:['مقدَّم','s-sub'],draft:['مسودة','s-draft'],rej:['مرفوض','s-rej']};
+    body.innerHTML=d.declarations.length?`<div class="card"><table><thead><tr><th>الرقم</th><th>العميل</th><th>البنود</th><th>الإجمالي (دج)</th><th>الحالة</th><th></th></tr></thead><tbody>
+      ${d.declarations.map(x=>`<tr><td class="mono" style="font-weight:700">${x.ref}</td><td>${x.client||'—'}</td><td>${x.lines.length}</td><td class="mono">${fmt(x.total)}</td><td><span class="pill-s ${st[x.status][1]}">${st[x.status][0]}</span></td><td><button class="btn btn-ghost" style="padding:6px 12px" onclick="cycleStatus(${x.id},'${x.status}')">تغيير الحالة</button></td></tr>`).join('')}
+      </tbody></table></div>`:'<div class="empty"><div class="big">📄</div>لا تصاريح بعد.</div>';
+  }catch(err){if(err.status===402)body.innerHTML=lockBox(err.detail);else toast('تعذّر التحميل')}
+}
+function newDecl(){if(!isPaid()){go('billing');return}
+  modal(`<h3 style="font-size:18px;margin-bottom:14px">تصريح جديد</h3><div class="field"><label>العميل</label><input id="ndClient" placeholder="اسم العميل"></div><div class="field"><label>المرجع</label><input id="ndRef" value="DEC-${new Date().getFullYear()}-0001"></div><div style="display:flex;gap:10px;margin-top:8px"><button class="btn btn-primary" onclick="saveDecl()">إنشاء</button><button class="btn btn-ghost" onclick="closeModal()">إلغاء</button></div>`);}
+async function saveDecl(){try{await api('/api/declarations',{method:'POST',body:JSON.stringify({ref:$('#ndRef').value,client:$('#ndClient').value})});closeModal();loadDecls();toast('تم إنشاء التصريح');}catch(err){toast(err.detail||'تعذّر الإنشاء')}}
+async function cycleStatus(id,cur){const order=['draft','sub','acc','rej'];const next=order[(order.indexOf(cur)+1)%order.length];
+  try{await api('/api/declarations/'+id+'/status',{method:'POST',body:JSON.stringify({status:next})});loadDecls();}catch(err){toast('تعذّر التحديث')}}
+async function addToDecl(code){if(!isPaid()){go('billing');return}
+  try{const d=await api('/api/declarations');if(!d.declarations.length){toast('أنشئ تصريحًا أولًا');go('declarations');return}
+    toast('لإضافة بنود لتصريح، افتح التصاريح (نسخة MVP)');go('declarations');}catch(err){go('declarations')}}
+/* ---- billing ---- */
+function renderBilling(){
+  const p=ME.plan;
+  $('#billingBody').innerHTML=`<div class="grid g3">
+   <div class="card pad"><h3 style="font-size:16px">مجاني</h3><div class="price"><b>0</b><span style="color:var(--muted)">دج/شهر</span></div>
+     <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>بحث محدود يوميًا</div>
+     <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>البطاقة الجمركية مع المصدر</div>
+     <div class="feat" style="opacity:.4">✕ الحاسبة / PPI / التصاريح</div>
+     <button class="btn btn-ghost wide" style="margin-top:10px" disabled>${p==='free'?'خطتك الحالية':'—'}</button></div>
+   <div class="card pad" style="border:2px solid var(--brand)"><h3 style="font-size:16px">Pro <span class="badge b-ok">موصى به</span></h3><div class="price"><b>3 900</b><span style="color:var(--muted)">دج/شهر</span></div>
+     <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>بحث غير محدود</div>
+     <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>حاسبة + PPI + تصاريح + عملاء</div>
+     <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>دفع محلّي (Chargily) — في الإنتاج</div>
+     <button class="btn btn-primary wide" style="margin-top:10px" onclick="upgrade()">${p==='pro'?'مُفعّل ✓':'ترقية إلى Pro'}</button></div>
+   <div class="card pad"><h3 style="font-size:16px">Office</h3><div class="price"><b>11 900</b><span style="color:var(--muted)">دج/شهر</span></div>
+     <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>كل Pro + عدّة مقاعد</div>
+     <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>أدوار + تدقيق + أولوية دعم</div>
+     <div class="feat"><svg class="i sm" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>خيار on-prem (بياناتك على جهازك)</div>
+     <button class="btn btn-ghost wide" style="margin-top:10px" onclick="upgrade()">ترقية إلى Office</button></div>
+  </div>
+  <div class="card pad" style="margin-top:16px;background:var(--surface2)"><b>لماذا نتفوّق على المنافس؟</b>
+   <p style="color:var(--muted);font-size:13.5px;margin-top:6px">تسعير شفّاف معلن · خطة مجانية حقيقية · عمق تعريفي (تفضيلات/قيود/ملاحظات/مصدر) · حاسبة شفّافة · خيار on-prem.</p></div>`;
+}
+async function upgrade(){try{await api('/api/billing/upgrade',{method:'POST'});const m=await api('/api/me');ME=m;planBadge();renderBilling();toast('تم تفعيل Pro (نموذج) — كل الميزات مفتوحة');}catch(err){toast('تعذّرت الترقية')}}
+/* ---- modal ---- */
+function modal(html){$('#modalBox').innerHTML=html;$('#modal').classList.add('on');}
+function closeModal(){$('#modal').classList.remove('on');}
+$('#modal').addEventListener('click',e=>{if(e.target===$('#modal'))closeModal();});
+/* ---- init ---- */
+(async function init(){
+  if(TOKEN){try{ME=await api('/api/me');boot();}catch(e){TOKEN='';localStorage.removeItem('tcx_token');}}
+})();
+</script>
+</body>
+</html>

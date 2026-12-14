@@ -1,0 +1,19 @@
+# ============================================================
+#  مثال مرجعي لملف اعداد نفق Cloudflare
+#  reference example — the real config.yml is generated automatically
+#  by setup_tunnel.bat (with your tunnel UUID and hostname).
+# ============================================================
+
+# معرّف النفق (يُملأ تلقائيًا) | tunnel UUID
+tunnel: 00000000-0000-0000-0000-000000000000
+
+# مسار ملف اعتماد النفق | tunnel credentials file (absolute path)
+credentials-file: C:\transexpert\deploy\cloudflared\00000000-0000-0000-0000-000000000000.json
+
+# قواعد التوجيه | ingress rules
+ingress:
+  # عنوان منصتك -> الخادم المحلي | your hostname -> local server
+  - hostname: app.example.com
+    service: http://localhost:8000
+  # اي طلب اخر يُرفض | everything else
+  - service: http_status:404
